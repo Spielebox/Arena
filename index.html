@@ -830,9 +830,9 @@ const pc=Object.assign({show:'steps',start:3},load('arena.path',{}));
 function pathSettings(){
   const set=k=>v=>{pc[k]=v;save('arena.path',pc);const y=scrollY;pathSettings();scrollTo(0,y)};
   show(el('button',{class:'quit',onclick:home},'‹ Zurück'),h1('Gedächtnispfad'),
-    lab('Merk dir den Weg und tippe ihn nach. Jede Runde wird er ein Feld länger. Wer einen Fehler macht, ist raus.'),
-    lab('Anzeige'),seg([['steps','Nacheinander'],['whole','Ganzer Weg']],pc.show,set('show')),
-    lab('Länge in Runde 1'),stepper(pc.start,3,8,v=>v+' Felder',set('start')),
+    lab(pc.show==='spots'?'Merk dir die markierten Felder und finde sie wieder, Reihenfolge egal. Jede Runde kommt eins dazu. Wer einen Fehler macht, ist raus.':'Merk dir den Weg und tippe ihn nach. Jede Runde wird er ein Feld länger. Wer einen Fehler macht, ist raus.'),
+    lab('Variante'),seg([['steps','Nacheinander'],['whole','Ganzer Weg'],['spots','Einzelfelder']],pc.show,set('show')),
+    lab('Start in Runde 1'),stepper(pc.start,3,8,v=>v+' Felder',set('start')),
     main('Los geht’s',pathStart));
 }
 function pathStart(){
@@ -852,8 +852,10 @@ function makeWay(n){
   while(!step(Math.floor(Math.random()*25)));
   return way;
 }
+/* bei Einzelfeldern ist bei 18 Schluss, sonst wird es wieder leichter */
+const pathMax=()=>pc.show==='spots'?18:25;
 function pathRound(){
-  G.round++;if(!G.tie)G.len=Math.min(25,G.len+1);
+  G.round++;if(!G.tie)G.len=Math.min(pathMax(),G.len+1);
   const shift=(G.round-1)%G.alive.length;
   G.order=G.alive.slice(shift).concat(G.alive.slice(0,shift));G.hits={};G.idx=0;
   pathTurn();
@@ -866,19 +868,20 @@ function wayLine(way){
     sv('circle',{cx:a[0],cy:a[1],r:5,fill:'#17181c'}),sv('rect',{x:z[0]-4.5,y:z[1]-4.5,width:9,height:9,fill:'none',stroke:'#17181c','stroke-width':2.4}));
 }
 function pathTurn(){
-  const p=G.order[G.idx],way=makeWay(G.len);
+  const p=G.order[G.idx],spots=pc.show==='spots',
+    way=spots?Array.from({length:25},(_,i)=>i).sort(()=>Math.random()-.5).slice(0,G.len):makeWay(G.len);
   let pos=0,open=false;
   const tiles=Array.from({length:25},(_,c)=>el('button',{class:'tile','aria-label':'Zeile '+(Math.floor(c/5)+1)+', Spalte '+(c%5+1),onpointerdown:e=>{e.preventDefault();tap(c)},onclick:e=>{if(e.detail===0)tap(c)}}));
   const grid=el('div',{class:'tiles'},tiles);
   const go=main('Zeigen',watch);
-  show(topBar([dot(p),p]),el('div',{class:'task'},'Merk dir den Weg'),pathLab(),el('div',{class:'mid'},grid),el('div',{class:'lab hint'},pc.show==='steps'?'Die Felder leuchten nacheinander auf.':'Start ist der Kreis, Ziel das Quadrat.'),go);
+  show(topBar([dot(p),p]),el('div',{class:'task'},spots?'Merk dir die Felder':'Merk dir den Weg'),pathLab(),el('div',{class:'mid'},grid),el('div',{class:'lab hint'},spots?'Die Felder leuchten kurz auf.':pc.show==='steps'?'Die Felder leuchten nacheinander auf.':'Start ist der Kreis, Ziel das Quadrat.'),go);
   app.classList.add('fixed');
   const me=screenNo,say=t=>app.querySelector('.hint').textContent=t;
   const wait=(ms,fn)=>later=setTimeout(()=>{if(me===screenNo)fn()},ms);
   function watch(){
     go.disabled=true;
-    if(pc.show==='whole'){
-      way.forEach(c=>tiles[c].classList.add('lit'));const l=wayLine(way);grid.append(l);
+    if(pc.show!=='steps'){
+      way.forEach(c=>tiles[c].classList.add('lit'));const l=spots?el('span'):wayLine(way);if(!spots)grid.append(l);
       wait(1200+350*way.length,()=>{l.remove();way.forEach(c=>tiles[c].classList.remove('lit'));ready()});
       return;
     }
@@ -893,15 +896,15 @@ function pathTurn(){
   function ready(){open=true;app.querySelector('.task').textContent='Jetzt du';say('0 von '+way.length)}
   function tap(c){
     if(!open)return;
-    if(c===way[pos]){
+    if(spots?way.includes(c)&&!tiles[c].classList.contains('lit'):c===way[pos]){
       tiles[c].classList.add('lit');pos++;say(pos+' von '+way.length);
       if(pos===way.length)finish(true);
-    }else if(!way.slice(0,pos).includes(c)){tiles[c].classList.add('wrong');finish(false)}
+    }else if(spots?!way.includes(c):!way.slice(0,pos).includes(c)){tiles[c].classList.add('wrong');finish(false)}
   }
   function finish(ok){
     open=false;G.hits[p]=pos;G.idx++;
     app.querySelector('.task').textContent=ok?'Richtig!':'Daneben!';
-    if(!ok){way.forEach(x=>tiles[x].classList.add('lit'));grid.append(wayLine(way));say('So ging der Weg. Du hattest '+pos+' von '+way.length+'.')}
+    if(!ok){way.forEach(x=>tiles[x].classList.add('lit'));if(!spots)grid.append(wayLine(way));say((spots?'Das waren die Felder.':'So ging der Weg.')+' Du hattest '+pos+' von '+way.length+'.')}
     else say('Alle '+way.length+' Felder geschafft.');
     const last=G.idx>=G.order.length;
     go.textContent=last?'Auflösen':'Weiter zu '+G.order[G.idx];go.onclick=last?pathResults:pathTurn;
@@ -916,7 +919,7 @@ function pathResults(){
   const gone=ranked.filter(p=>!stay.includes(p));
   [...gone].reverse().forEach(p=>G.out.unshift(p));G.alive=G.alive.filter(p=>stay.includes(p));
   G.tie=!passed.length&&stay.length>1;
-  const over=G.alive.length===1||(G.len===25&&passed.length===G.alive.length);
+  const over=G.alive.length===1||(G.len===pathMax()&&passed.length===G.alive.length);
   show(el('div',{class:'bar end'},quitBtn()),pathLab(),h1(gone.length?(gone.length===1?gone[0]+' ist raus':gone.length+' sind raus'):G.tie?'Niemand geschafft':'Alle weiter'),
     ranked.map(p=>el('div',{class:'row'},el('div',{},el('b',{},dot(p),p),el('small',{},hits(p)+' von '+G.len+' Feldern')),el('span',{class:'pts'},stay.includes(p)?(G.tie?'Stechen':'Weiter'):'Raus'))),
     G.tie&&lab('Niemand hat es geschafft. Gleiche Länge noch einmal.'),
