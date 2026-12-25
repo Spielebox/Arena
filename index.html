@@ -58,7 +58,7 @@ svg{width:100%;height:auto;display:block}
 .mini{width:44px;height:44px;flex:none;border-radius:12px;border:2px solid #6d707a}.row>.pair{flex:none}
 .cam{position:relative;width:100%;aspect-ratio:1;border-radius:24px;overflow:hidden;background:#000;flex:none}
 .cam video{width:100%;height:100%;object-fit:cover}
-.cam i{position:absolute;inset:30%;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #0008}
+.cam i{position:absolute;inset:40%;border:3px solid #fff;border-radius:50%;box-shadow:0 0 0 2px #0008}
 .hint2{text-align:center;min-height:44px}
 .clock{font-size:88px;line-height:1;font-weight:900;color:#f2c14e;text-align:center}
 .names{display:grid;grid-template-columns:1fr 1fr;gap:10px}.namebtn{min-height:72px;font-size:20px;font-weight:700;overflow-wrap:anywhere}.namebtn:disabled{opacity:.4}
@@ -308,21 +308,25 @@ function lab3(c){
 }
 /* Helligkeit zählt nur halb */
 function dist(a,b){const p=lab3(rgbOf(a)),q=lab3(rgbOf(b));return Math.hypot((p[0]-q[0])/2,p[1]-q[1],p[2]-q[2])}
-const limits=()=>[10,20,35].map(x=>Math.round(x*{easy:1.3,normal:1,hard:.7}[fc.diff]));
+const limits=()=>[8,14,25].map(x=>Math.round(x*{easy:1.3,normal:1,hard:.7}[fc.diff]));
 const rate=d=>{const i=limits().findIndex(x=>d<=x);return i<0?[0,'daneben']:[3-i,['sehr nah','nah','geht so'][i]]};
+const pct=d=>Math.max(0,100-d)+' %';
 const swatchBox=(c,cls,label)=>el('div',{class:cls,style:'background:'+c,role:'img','aria-label':label||'Zielfarbe'});
 
 /* ----- Kamera: es wird nur die Farbe in der Mitte gelesen, nie ein Bild gespeichert ----- */
 function sample(src,w,h){
-  const n=48, side=Math.min(w,h)*.4, cv=document.createElement('canvas');cv.width=cv.height=n;
+  const n=48, side=Math.min(w,h)*.2, cv=document.createElement('canvas');cv.width=cv.height=n;
   const g=cv.getContext('2d',{willReadFrequently:true});
   g.drawImage(src,(w-side)/2,(h-side)/2,side,side,0,0,n,n);
-  const d=g.getImageData(0,0,n,n).data, sum=[0,0,0];let count=0;
+  const d=g.getImageData(0,0,n,n).data, px=[];
   for(let y=0;y<n;y++)for(let x=0;x<n;x++){
     if(Math.hypot(x+.5-n/2,y+.5-n/2)>n/2)continue;
-    const i=(y*n+x)*4;for(let k=0;k<3;k++)sum[k]+=lin(d[i+k]);count++;
+    const i=(y*n+x)*4;px.push([lin(d[i]),lin(d[i+1]),lin(d[i+2])]);
   }
-  return sum.map(v=>v/count);
+  /* Glanz und Schatten aussortieren: die hellsten und dunkelsten 20 % zählen nicht */
+  px.sort((a,b)=>lum(a)-lum(b));
+  const cut=Math.floor(px.length*.2), mid=px.slice(cut,px.length-cut);
+  return [0,1,2].map(k=>mid.reduce((s,c)=>s+c[k],0)/mid.length);
 }
 async function openCam(){
   if(cam&&cam.getVideoTracks()[0].readyState==='live')return cam;
@@ -498,13 +502,13 @@ function farbResults(){
     const here=p in d, [pts,word]=here?rate(d[p]):[0,'nicht rechtzeitig'], extra=p===bonus?1:0;
     G.scores[p]+=pts+extra;
     return el('div',{class:'row'},el('div',{class:'pair'},swatchBox(here?G.found[p]:'transparent','mini','Fund von '+p)),
-      el('div',{},el('b',{},dot(p),p),el('small',{},word+(here?' · Abstand '+d[p]:'')),el('small',{},(extra?'Tempo-Bonus +1 · ':'')+'gesamt '+G.scores[p])),
+      el('div',{},el('b',{},dot(p),p),el('small',{},(here?pct(d[p])+' · ':'')+word),el('small',{},(extra?'Tempo-Bonus +1 · ':'')+'gesamt '+G.scores[p])),
       el('span',{class:'pts'},pts+extra?'+'+(pts+extra):'0'));
   });
   const over=fc.end==='rounds'?G.round>=fc.rounds:G.names.some(p=>G.scores[p]>=fc.goal);
   const [a,b,c]=limits();
   show(el('div',{class:'bar end'},quitBtn()),farbLab(),h1('Die Zielfarbe'),swatchBox(G.target,'strip'),rows,
-    lab('Abstand bis '+a+': 3 Punkte, bis '+b+': 2, bis '+c+': 1'),
+    lab('100 % = gleiche Farbe. Ab '+pct(a)+': 3 Punkte, ab '+pct(b)+': 2, ab '+pct(c)+': 1'),
     main(over?'Siegerehrung':'Nächste Runde',over?podium:farbRound));
 }
 
