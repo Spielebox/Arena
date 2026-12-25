@@ -119,7 +119,7 @@ function manage(){
     const f=el('input',{value:x.name,maxlength:'14','aria-label':'Name ändern'});
     f.onchange=()=>{const n=f.value.trim();if(n&&!taken(n,x)){x.name=n;keep()}else f.value=x.name};
     return el('div',{class:'row'},
-      el('button',{class:'swatch',style:'background:'+x.color,'aria-label':'Farbe wechseln',onclick:()=>{x.color=COL[(COL.indexOf(x.color)+1)%COL.length];redraw()}}),
+      el('button',{class:'swatch',style:'background:'+x.color,'aria-label':'Farbe von '+x.name+' wechseln',onclick:()=>{const k=COL.indexOf(x.color),order=COL.map((_,i)=>COL[(k+1+i)%COL.length]);x.color=order.find(c=>!roster.some(y=>y!==x&&y.color===c))||order[0];redraw()}}),
       f,
       el('button',{class:'icon','aria-label':'Nach oben',disabled:i===0,onclick:()=>{[roster[i-1],roster[i]]=[roster[i],roster[i-1]];redraw()}},'↑'),
       el('button',{class:'icon','aria-label':x.name+' löschen',onclick:e=>{
@@ -127,11 +127,11 @@ function manage(){
   };
   const shuffle=()=>{for(let i=roster.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[roster[i],roster[j]]=[roster[j],roster[i]]}redraw()};
   show(el('div',{class:'bar'},el('h1',{},'Mitspieler'),el('button',{onclick:()=>{editing=!editing;manage()}},editing?'Fertig':'Bearbeiten')),
-    lab(editing?'Farbe antippen zum Wechseln, Name zum Umbenennen.':roster.length?'Wer spielt heute mit? Antippen.':'Noch niemand da.'),
+    lab(editing?'Farbe antippen zum Wechseln, Name zum Umbenennen.':roster.length?'Antippen, wer mitspielt: '+players.length+' dabei.':'Lege alle Spieler an.'),
     roster.map(editing?edit:view),
     el('div',{class:'add'},input,el('button',{class:'on',onclick:add},'+ Dazu')),
     roster.length>1&&el('button',{onclick:shuffle},'Reihenfolge mischen'),
-    main(players.length+' dabei · Zurück',()=>{editing=false;home()}));
+    main('Zu den Spielen',()=>{editing=false;home()}));
   scrollTo(0,y);
 }
 
