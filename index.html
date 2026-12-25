@@ -37,6 +37,8 @@ button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offse
 .pod{flex:1;display:flex;align-items:flex-end;gap:8px;min-height:280px}
 .pod>div{flex:1;min-width:0;text-align:center;overflow-wrap:anywhere}
 .pod .block{border-radius:16px 16px 0 0;color:#17181c;font-size:40px;font-weight:800;padding-top:10px;margin-top:8px}
+.goal{text-align:center;background:#2a2c33;border-radius:24px;padding:12px;font-size:20px}
+.goal b{display:block;font-size:clamp(72px,26vw,120px);line-height:1;color:#f2c14e;font-variant-numeric:tabular-nums}
 .quit{align-self:flex-end;background:none;color:#b4b6bd;min-height:44px}
 svg{width:100%;height:auto;display:block}
 </style>
@@ -132,7 +134,8 @@ function choose(v){
       el('div',{class:'seg',style:'width:100%'},[-10,-5,5,10].map(d=>el('button',{onclick:()=>choose(Math.min(60,Math.max(1,v+d)))},(d>0?'+':'−')+Math.abs(d))))),
     main('Zeit steht',()=>{G.target=v;turn()}));
 }
-const header=()=>lab((G.tie?'Stechen':'Runde '+G.round+(cfg.mode==='points'&&cfg.end==='rounds'?' von '+cfg.rounds:''))+' · Zielzeit '+G.target+' s');
+const roundLab=()=>lab(G.tie?'Stechen':'Runde '+G.round+(cfg.mode==='points'&&cfg.end==='rounds'?' von '+cfg.rounds:''));
+const header=()=>el('div',{class:'goal'},roundLab(),el('div',{},'Zielzeit'),el('b',{},G.target+' s'));
 /* pointerdown misst genauer als click; click mit detail 0 = Tastatur */
 function press(label,fn){
   return el('button',{class:'big',onpointerdown:e=>{e.preventDefault();fn(e.timeStamp)},onclick:e=>{if(e.detail===0)fn(e.timeStamp)}},label);
@@ -205,7 +208,7 @@ function results(){
     if(over){next=podium;nextLabel='Siegerehrung'}
   }
   if(cfg.target==='choice'&&next===newRound&&!note)note=G.chooser+' gibt die nächste Zeit vor.';
-  show(quitBtn(),header(),h1('Ziel: '+fmt(G.target)),timeline(ranked),
+  show(quitBtn(),roundLab(),h1('Ziel: '+fmt(G.target)),timeline(ranked),
     ranked.map(p=>el('div',{class:'row'},el('div',{},el('b',{},el('span',{style:'color:'+color(p),'aria-hidden':'true'},'● '),p),el('small',{},info(p)+(elim?'':' · gesamt '+G.scores[p]))),el('span',{},fmt(G.times[p])),el('span',{class:'pts'},tag[p]))),
     note&&lab(note),main(nextLabel,next));
 }
