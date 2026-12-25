@@ -53,6 +53,9 @@ button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offse
 .swatch{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;flex:none}
 .quit{align-self:flex-end;background:none;color:#b4b6bd;min-height:44px}
 svg{width:100%;height:auto;display:block}
+.tiles{position:relative;width:min(100%,52dvh);aspect-ratio:1;flex:none;display:grid;grid-template-columns:repeat(5,1fr);grid-template-rows:repeat(5,1fr);touch-action:none}
+.tile{margin:3px;min-height:0;padding:0;border-radius:12px}.tile.lit{background:#f2c14e}.tile.wrong{background:#c0392b}
+.way{position:absolute;inset:0;height:100%;pointer-events:none}
 .board{width:min(100%,52dvh);aspect-ratio:1;background:#222429;border-radius:24px;touch-action:none;flex:none;margin:0 auto}
 .mid>h1{font-size:30px}.task{font-size:22px;font-weight:900;color:#f2c14e;text-align:center}
 .guess{width:100%;height:96px;flex:none;border-radius:20px;background:#2a2c33;text-align:center;font-size:56px;font-weight:800}
@@ -169,7 +172,7 @@ function home(){
     card('Zeitgefühl','Stoppt ohne Uhr','#f2c14e',players.length>=2?settings:null),
     card('Farbjagd','Findet die Farbe','#1f8a8c',players.length>=2?farbSettings:null),
     card('Augenmaß','Schätzt genau','#e8634a',players.length>=2?augeSettings:null),
-    card('Gedächtnispfad','Kommt bald','#8b6fd8'));
+    card('Gedächtnispfad','Merkt euch den Weg','#8b6fd8',players.length>=2?pathSettings:null));
 }
 
 /* ---------- Einstellungen ---------- */
@@ -820,6 +823,104 @@ function augeResults(){
   show(el('div',{class:'bar end'},quitBtn()),augeLab(),h1(t.title),t.svg,
     ranked.map(p=>el('div',{class:'row'},el('div',{},el('b',{},dot(p),p),el('small',{},info(p)+(G.elim?'':' · gesamt '+G.scores[p]))),el('span',{class:'pts'},tag[p]))),
     !G.elim&&augeLegend(),note&&lab(note),main(label,next));
+}
+
+/* ---------- Gedächtnispfad ---------- */
+const pc=Object.assign({show:'steps',start:3},load('arena.path',{}));
+function pathSettings(){
+  const set=k=>v=>{pc[k]=v;save('arena.path',pc);const y=scrollY;pathSettings();scrollTo(0,y)};
+  show(el('button',{class:'quit',onclick:home},'‹ Zurück'),h1('Gedächtnispfad'),
+    lab('Merk dir den Weg und tippe ihn nach. Jede Runde wird er ein Feld länger. Wer einen Fehler macht, ist raus.'),
+    lab('Anzeige'),seg([['steps','Nacheinander'],['whole','Ganzer Weg']],pc.show,set('show')),
+    lab('Länge in Runde 1'),stepper(pc.start,3,8,v=>v+' Felder',set('start')),
+    main('Los geht’s',pathStart));
+}
+function pathStart(){
+  G={elim:true,restart:pathStart,round:0,alive:[...players],out:[],len:pc.start-1,tie:false};
+  pathRound();
+}
+/* zusammenhängender Weg über Nachbarfelder, kein Feld doppelt */
+function makeWay(n){
+  const way=[],used=new Set();
+  const step=c=>{
+    way.push(c);used.add(c);
+    if(way.length===n)return true;
+    const x=c%5,y=Math.floor(c/5),next=[x>0&&c-1,x<4&&c+1,y>0&&c-5,y<4&&c+5].filter(v=>v!==false&&!used.has(v)).sort(()=>Math.random()-.5);
+    for(const v of next)if(step(v))return true;
+    way.pop();used.delete(c);return false;
+  };
+  while(!step(Math.floor(Math.random()*25)));
+  return way;
+}
+function pathRound(){
+  G.round++;if(!G.tie)G.len=Math.min(25,G.len+1);
+  const shift=(G.round-1)%G.alive.length;
+  G.order=G.alive.slice(shift).concat(G.alive.slice(0,shift));G.hits={};G.idx=0;
+  pathTurn();
+}
+const pathLab=()=>lab((G.tie?'Stechen':'Runde '+G.round)+' · '+G.len+' Felder');
+/* der Weg als Linie mit Start (Kreis) und Ziel (Quadrat) */
+function wayLine(way){
+  const at=c=>[10+(c%5)*20,10+Math.floor(c/5)*20],a=at(way[0]),z=at(way[way.length-1]);
+  return sv('svg',{viewBox:'0 0 100 100',class:'way','aria-hidden':'true'},poly(way.map(at),'#17181c',2.4),
+    sv('circle',{cx:a[0],cy:a[1],r:5,fill:'#17181c'}),sv('rect',{x:z[0]-4.5,y:z[1]-4.5,width:9,height:9,fill:'none',stroke:'#17181c','stroke-width':2.4}));
+}
+function pathTurn(){
+  const p=G.order[G.idx],way=makeWay(G.len);
+  let pos=0,open=false;
+  const tiles=Array.from({length:25},(_,c)=>el('button',{class:'tile','aria-label':'Zeile '+(Math.floor(c/5)+1)+', Spalte '+(c%5+1),onpointerdown:e=>{e.preventDefault();tap(c)},onclick:e=>{if(e.detail===0)tap(c)}}));
+  const grid=el('div',{class:'tiles'},tiles);
+  const go=main('Zeigen',watch);
+  show(topBar([dot(p),p]),el('div',{class:'task'},'Merk dir den Weg'),pathLab(),el('div',{class:'mid'},grid),el('div',{class:'lab hint'},pc.show==='steps'?'Die Felder leuchten nacheinander auf.':'Start ist der Kreis, Ziel das Quadrat.'),go);
+  app.classList.add('fixed');
+  const me=screenNo,say=t=>app.querySelector('.hint').textContent=t;
+  const wait=(ms,fn)=>later=setTimeout(()=>{if(me===screenNo)fn()},ms);
+  function watch(){
+    go.disabled=true;
+    if(pc.show==='whole'){
+      way.forEach(c=>tiles[c].classList.add('lit'));const l=wayLine(way);grid.append(l);
+      wait(1200+350*way.length,()=>{l.remove();way.forEach(c=>tiles[c].classList.remove('lit'));ready()});
+      return;
+    }
+    let i=0;
+    const flash=()=>{
+      if(i>=way.length)return ready();
+      const t=tiles[way[i++]];t.classList.add('lit');
+      wait(500,()=>{t.classList.remove('lit');wait(150,flash)});
+    };
+    wait(300,flash);
+  }
+  function ready(){open=true;app.querySelector('.task').textContent='Jetzt du';say('0 von '+way.length)}
+  function tap(c){
+    if(!open)return;
+    if(c===way[pos]){
+      tiles[c].classList.add('lit');pos++;say(pos+' von '+way.length);
+      if(pos===way.length)finish(true);
+    }else if(!way.slice(0,pos).includes(c)){tiles[c].classList.add('wrong');finish(false)}
+  }
+  function finish(ok){
+    open=false;G.hits[p]=pos;G.idx++;
+    app.querySelector('.task').textContent=ok?'Richtig!':'Daneben!';
+    if(!ok){way.forEach(x=>tiles[x].classList.add('lit'));grid.append(wayLine(way));say('So ging der Weg. Du hattest '+pos+' von '+way.length+'.')}
+    else say('Alle '+way.length+' Felder geschafft.');
+    const last=G.idx>=G.order.length;
+    go.textContent=last?'Auflösen':'Weiter zu '+G.order[G.idx];go.onclick=last?pathResults:pathTurn;
+    wait(700,()=>go.disabled=false);
+  }
+}
+function pathResults(){
+  const hits=p=>G.hits[p],ranked=[...G.order].sort((a,b)=>hits(b)-hits(a));
+  const passed=ranked.filter(p=>hits(p)===G.len);
+  /* schafft es niemand, bleiben die mit den meisten richtigen Feldern */
+  const stay=passed.length?passed:ranked.filter(p=>hits(p)===hits(ranked[0]));
+  const gone=ranked.filter(p=>!stay.includes(p));
+  [...gone].reverse().forEach(p=>G.out.unshift(p));G.alive=G.alive.filter(p=>stay.includes(p));
+  G.tie=!passed.length&&stay.length>1;
+  const over=G.alive.length===1||(G.len===25&&passed.length===G.alive.length);
+  show(el('div',{class:'bar end'},quitBtn()),pathLab(),h1(gone.length?(gone.length===1?gone[0]+' ist raus':gone.length+' sind raus'):G.tie?'Niemand geschafft':'Alle weiter'),
+    ranked.map(p=>el('div',{class:'row'},el('div',{},el('b',{},dot(p),p),el('small',{},hits(p)+' von '+G.len+' Feldern')),el('span',{class:'pts'},stay.includes(p)?(G.tie?'Stechen':'Weiter'):'Raus'))),
+    G.tie&&lab('Niemand hat es geschafft. Gleiche Länge noch einmal.'),
+    main(over?'Siegerehrung':'Nächste Runde',over?podium:pathRound));
 }
 
 /* ---------- Siegertreppchen ---------- */
