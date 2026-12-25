@@ -53,6 +53,10 @@ button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offse
 .swatch{width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;flex:none}
 .quit{align-self:flex-end;background:none;color:#b4b6bd;min-height:44px}
 svg{width:100%;height:auto;display:block}
+.board{width:min(100%,52dvh);aspect-ratio:1;background:#222429;border-radius:24px;touch-action:none;flex:none;margin:0 auto}
+.mid>h1{font-size:30px}.task{font-size:22px;font-weight:900;color:#f2c14e;text-align:center}
+.guess{width:100%;height:96px;flex:none;border-radius:20px;background:#2a2c33;text-align:center;font-size:56px;font-weight:800}
+#app.fixed>button:not(.main){flex:none}#app.fixed>.main{margin-top:0}
 .patch{flex:1;min-height:200px;border-radius:32px;border:2px solid #44464e}
 .strip{width:100%;height:88px;flex:none;border-radius:20px;border:2px solid #44464e}
 .mini{width:44px;height:44px;flex:none;border-radius:12px;border:2px solid #6d707a}.row>.pair{flex:none}
@@ -164,7 +168,7 @@ function home(){
     lab(players.length<2?'Wählt mindestens zwei Mitspieler.':'Was spielt ihr?'),
     card('Zeitgefühl','Stoppt ohne Uhr','#f2c14e',players.length>=2?settings:null),
     card('Farbjagd','Findet die Farbe','#1f8a8c',players.length>=2?farbSettings:null),
-    card('Augenmaß','Kommt bald','#e8634a'),
+    card('Augenmaß','Schätzt genau','#e8634a',players.length>=2?augeSettings:null),
     card('Gedächtnispfad','Kommt bald','#8b6fd8'));
 }
 
@@ -510,6 +514,306 @@ function farbResults(){
   show(el('div',{class:'bar end'},quitBtn()),farbLab(),h1('Die Zielfarbe'),swatchBox(G.target,'strip'),rows,
     lab('100 % = gleiche Farbe. Ab '+pct(a)+': 3 Punkte, ab '+pct(b)+': 2, ab '+pct(c)+': 1'),
     main(over?'Siegerehrung':'Nächste Runde',over?podium:farbRound));
+}
+
+/* ---------- Augenmaß ---------- */
+const TASKS=[['split','Teilen'],['circle','Kreis'],['angle','Winkel'],['dot','Punkt'],['count','Schätzblick']];
+const ac=Object.assign({mode:'points',tasks:[],tmode:'random',ttype:'half',ratio:30,parts:3,chooser:'worst',end:'rounds',rounds:5,goal:15,diff:'normal'},load('arena.auge',{}));
+const rnd=(a,b)=>a+Math.random()*(b-a), rint=(a,b)=>Math.floor(rnd(a,b+1));
+const de=(v,n=1)=>v.toFixed(n).replace('.',',');
+function sv(tag,a={},...kids){const e=document.createElementNS('http://www.w3.org/2000/svg',tag);for(const k in a)e.setAttribute(k,a[k]);e.append(...kids);return e}
+const line=(x1,y1,x2,y2,col,w=1,extra={})=>sv('line',{x1,y1,x2,y2,stroke:col,'stroke-width':w,'stroke-linecap':'round',...extra});
+const poly=(pts,col,w=1,extra={})=>sv('polyline',{points:pts.map(p=>p[0]+','+p[1]).join(' '),fill:'none',stroke:col,'stroke-width':w,'stroke-linecap':'round','stroke-linejoin':'round',...extra});
+const board=()=>sv('svg',{viewBox:'0 0 100 100',class:'board'});
+function pointer(svg,down,move,up){
+  const at=e=>{const r=svg.getBoundingClientRect();return [(e.clientX-r.left)/r.width*100,(e.clientY-r.top)/r.height*100]};
+  let active=null;
+  svg.onpointerdown=e=>{if(active!==null)return;e.preventDefault();active=e.pointerId;try{svg.setPointerCapture(active)}catch(x){}down&&down(at(e))};
+  svg.onpointermove=e=>{if(e.pointerId===active&&move)move(at(e))};
+  svg.onpointerup=svg.onpointercancel=e=>{if(e.pointerId!==active)return;active=null;up&&up(at(e))};
+}
+
+/* ----- Einstellungen ----- */
+function augeSettings(){
+  const keepAc=()=>{save('arena.auge',ac);const y=scrollY;augeSettings();scrollTo(0,y)};
+  const set=k=>v=>{ac[k]=v;keepAc()};
+  const elim=ac.mode==='elim', split=!ac.tasks.length||ac.tasks.includes('split');
+  if(!elim&&ac.chooser==='out')ac.chooser='worst';
+  show(el('button',{class:'quit',onclick:home},'‹ Zurück'),h1('Augenmaß'),
+    lab('Modus'),seg([['points','Punkte'],['elim','Elimination']],ac.mode,set('mode')),
+    lab('Aufgaben (nichts gewählt = alle gemischt)'),
+    el('div',{class:'chips'},TASKS.map(([k,t])=>el('button',{class:ac.tasks.includes(k)?'on':'','aria-pressed':String(ac.tasks.includes(k)),onclick:()=>{ac.tasks=ac.tasks.includes(k)?ac.tasks.filter(x=>x!==k):[...ac.tasks,k];keepAc()}},t))),
+    split&&[lab('Ziel beim Teilen'),seg([['fixed','Fest'],['random','Zufall'],['choice','Spielerwahl']],ac.tmode,set('tmode')),
+      ac.tmode==='fixed'&&[seg([['half','Mitte'],['ratio','Verhältnis'],['parts','Gleiche Teile']],ac.ttype,set('ttype')),
+        ac.ttype==='ratio'&&stepper(ac.ratio,10,90,v=>v+' : '+(100-v),set('ratio'),5),
+        ac.ttype==='parts'&&stepper(ac.parts,2,6,v=>v+' Teile',set('parts'))],
+      ac.tmode==='choice'&&[lab('Wer gibt das Ziel vor?'),seg([['best','Der Beste'],['worst','Der Schlechteste']].concat(elim?[['out','Der Rausgeflogene']]:[]),ac.chooser,set('chooser'))]],
+    !elim&&[lab('Spielende nach'),seg([['rounds','Runden'],['goal','Punkten']],ac.end,set('end')),
+      ac.end==='rounds'?stepper(ac.rounds,1,20,v=>v+(v===1?' Runde':' Runden'),set('rounds')):stepper(ac.goal,3,60,v=>v+' Punkte',set('goal'),3),
+      lab('Schwierigkeit'),seg([['easy','Locker'],['normal','Normal'],['hard','Streng']],ac.diff,set('diff'))],
+    main('Los geht’s',augeStart));
+}
+
+/* ----- Ablauf ----- */
+function augeStart(){
+  G={auge:true,elim:ac.mode==='elim',restart:augeStart,round:0,names:[...players],alive:[...players],out:[],tie:null,task:null,
+     chooser:players[Math.floor(Math.random()*players.length)],scores:Object.fromEntries(players.map(p=>[p,0]))};
+  augeRound();
+}
+const augeLab=()=>lab(G.tie?'Stechen':'Runde '+G.round+(!G.elim&&ac.end==='rounds'?' von '+ac.rounds:''));
+function augeRound(){
+  if(!G.tie){
+    G.round++;
+    const pool=ac.tasks.length?ac.tasks:TASKS.map(t=>t[0]);
+    const fresh=pool.filter(t=>t!==G.task);const from=fresh.length?fresh:pool;
+    G.task=from[rint(0,from.length-1)];
+  }
+  const pool=G.tie||G.alive, shift=(G.round-1)%pool.length;
+  G.order=pool.slice(shift).concat(pool.slice(0,shift));G.ans={};G.idx=0;
+  if(G.task==='split'){
+    const len=rnd(68,90),x0=rnd(4,96-len),y=rnd(35,65);G.base={x0,x1:x0+len,y};
+    if(ac.tmode==='choice')return chooseSplit({type:'half',ratio:30,parts:3});
+    const type=ac.tmode==='fixed'?ac.ttype:['half','ratio','parts'][rint(0,2)];
+    setSplit(type,ac.tmode==='fixed'?ac.ratio:[20,25,30,35,40,60,65,70,75,80][rint(0,9)],ac.tmode==='fixed'?ac.parts:rint(3,6));
+  }
+  if(G.task==='angle'){G.deg=rint(10,170);G.rot=rnd(0,360)}
+  if(G.task==='dot'){G.path=makePath();G.seen=rnd(3.5,5);G.hidden=3}
+  if(G.task==='count')G.count=rint(20,150);
+  augeTurn();
+}
+function setSplit(type,ratio,parts){
+  G.want=type==='half'?[50,50]:type==='ratio'?[ratio,100-ratio]:Array(parts).fill(100/parts);
+  G.goalText=type==='half'?'Triff die Mitte':type==='ratio'?'Teile '+ratio+' : '+(100-ratio):'Teile in '+parts+' gleiche Teile';
+}
+function chooseSplit(c){
+  const upd=k=>v=>chooseSplit({...c,[k]:v});
+  show(el('div',{class:'bar end'},quitBtn()),augeLab(),h1(G.chooser+' gibt das Ziel vor'),
+    el('div',{class:'mid'},el('div',{style:'width:100%;display:flex;flex-direction:column;gap:16px'},
+      seg([['half','Mitte'],['ratio','Verhältnis'],['parts','Gleiche Teile']],c.type,upd('type')),
+      c.type==='ratio'&&stepper(c.ratio,10,90,v=>v+' : '+(100-v),upd('ratio'),5),
+      c.type==='parts'&&stepper(c.parts,2,6,v=>v+' Teile',upd('parts')))),
+    main('Ziel steht',()=>{setSplit(c.type,c.ratio,c.parts);augeTurn()}));
+}
+/* Name, Aufgabe, Runde, Feld, Hinweis, Knöpfe: alles bleibt an seinem Platz */
+function field(task,content,hint,...buttons){
+  const p=G.order[G.idx];
+  show(topBar([dot(p),p]),el('div',{class:'task'},task),augeLab(),el('div',{class:'mid'},content),el('div',{class:'lab hint'},hint),...buttons);
+  app.classList.add('fixed');
+}
+function answer(err,text,draw,own){
+  const p=G.order[G.idx];G.ans[p]={err:Math.round(err*10)/10,text,draw};G.idx++;
+  const last=G.idx>=G.order.length;
+  const btn=main(last?'Auflösen':'Weiter zu '+G.order[G.idx],last?augeResults:augeTurn,true);
+  show(el('div',{class:'bar end'},quitBtn()),augeLab(),el('div',{class:'mid'},own?[h1(text),own]:[h1('Gespeichert'),lab(last?'Alle waren dran.':'Gib das Handy an '+G.order[G.idx]+'.')]),btn);
+  setTimeout(()=>btn.disabled=false,600);
+}
+function augeTurn(){({split:splitTurn,circle:circleTurn,angle:angleTurn,dot:dotTurn,count:countTurn})[G.task]()}
+
+/* ----- Teilen ----- */
+const baseLine=svg=>{const b=G.base;svg.append(line(b.x0,b.y,b.x1,b.y,'#f5f5f2',1.6),line(b.x0,b.y-3,b.x0,b.y+3,'#f5f5f2',1.6),line(b.x1,b.y-3,b.x1,b.y+3,'#f5f5f2',1.6))};
+function splitTurn(){
+  const b=G.base, need=G.want.length-1, svg=board(), layer=sv('g');baseLine(svg);svg.append(layer);
+  let cuts=[],erase=false,stroke=null,el_=null;
+  const done=main('Fertig',finish,true);
+  const rubber=el('button',{'aria-pressed':'false',onclick:()=>{erase=!erase;rubber.classList.toggle('on',erase);rubber.setAttribute('aria-pressed',String(erase));say()}},'Radierer');
+  const say=t=>{const h=app.querySelector('.hint');if(h)h.textContent=t||(erase?'Linie antippen, um sie zu löschen.':need===1?'Zieh einen Strich durch die Linie.':cuts.length+' von '+need+' Strichen gezogen.')};
+  const redraw=()=>{layer.replaceChildren(...cuts.map(c=>poly(c.pts,'#f2c14e',.9)));done.disabled=cuts.length!==need;say()};
+  pointer(svg,p=>{
+    if(erase){
+      let best=-1,d=7;cuts.forEach((c,i)=>c.pts.forEach(q=>{const x=Math.hypot(q[0]-p[0],q[1]-p[1]);if(x<d){d=x;best=i}}));
+      const i=best>=0?best:cuts.findIndex(c=>Math.abs(c.x-p[0])<4);
+      if(i>=0){cuts.splice(i,1);erase=false;rubber.classList.remove('on');redraw()}
+      return;
+    }
+    if(cuts.length>=need){say('Zum Ändern erst radieren.');return}
+    stroke=[p];el_=poly(stroke,'#f2c14e',.9);layer.append(el_);
+  },p=>{if(stroke){stroke.push(p);el_.setAttribute('points',stroke.map(q=>q.join(',')).join(' '))}},()=>{
+    if(!stroke)return;
+    let x=null;
+    for(let i=1;i<stroke.length&&x===null;i++){const [ax,ay]=stroke[i-1],[bx,by]=stroke[i];
+      if(ay!==by&&(ay-b.y)*(by-b.y)<=0){const c=ax+(bx-ax)*(b.y-ay)/(by-ay);if(c>b.x0&&c<b.x1)x=c}}
+    if(x!==null)cuts.push({x,pts:stroke});
+    stroke=null;redraw();if(x===null)say('Der Strich muss die Linie kreuzen.');
+  });
+  field(G.goalText,svg,'',rubber,done);say();
+  function finish(){
+    if(cuts.length!==need)return;
+    const xs=[b.x0,...cuts.map(c=>c.x).sort((a,c)=>a-c),b.x1];
+    const seg_=xs.slice(1).map((x,i)=>(x-xs[i])/(b.x1-b.x0)*100);
+    const err=Math.max(...seg_.map((s,i)=>Math.abs(s-G.want[i])));
+    const text=seg_.map(s=>de(s)).join(' | ')+' %';
+    const draw=(s,col)=>cuts.forEach(c=>s.append(line(c.x,b.y-7,c.x,b.y+7,col,.9)));
+    const own=board();baseLine(own);draw(own,'#f2c14e');
+    answer(err,text,draw,own);
+  }
+}
+
+/* ----- Kreis: ein Strich, ein Versuch ----- */
+function fitCircle(pts){
+  const n=pts.length,mx=pts.reduce((s,p)=>s+p[0],0)/n,my=pts.reduce((s,p)=>s+p[1],0)/n;
+  let uu=0,vv=0,uv=0,uuu=0,vvv=0,uvv=0,vuu=0;
+  for(const p of pts){const u=p[0]-mx,v=p[1]-my;uu+=u*u;vv+=v*v;uv+=u*v;uuu+=u*u*u;vvv+=v*v*v;uvv+=u*v*v;vuu+=v*u*u}
+  const d=uu*vv-uv*uv;if(Math.abs(d)<1e-6)return null;
+  const a=(uuu+uvv)/2,c=(vvv+vuu)/2,cu=(a*vv-c*uv)/d,cv=(c*uu-a*uv)/d;
+  return {x:cu+mx,y:cv+my,r:Math.sqrt(cu*cu+cv*cv+(uu+vv)/n)};
+}
+function resample(pts,step){
+  const out=[pts[0]];let rest=step;
+  for(let i=1;i<pts.length;i++){let [ax,ay]=pts[i-1];const [bx,by]=pts[i];let d=Math.hypot(bx-ax,by-ay);
+    while(d>=rest){const t=rest/d;ax+=(bx-ax)*t;ay+=(by-ay)*t;out.push([ax,ay]);d-=rest;rest=step}
+    rest-=d}
+  return out;
+}
+function judgeCircle(raw){
+  let pts=resample(raw,1),f=pts.length>5&&fitCircle(pts),sweep=0;
+  if(!f)return {ok:false,why:'Kein Kreis'};
+  /* nur die erste volle Umdrehung zählt, Überlappen ist frei */
+  for(let pass=0;pass<2;pass++){
+    sweep=0;let end=pts.length;
+    for(let i=1;i<pts.length;i++){
+      let d=Math.atan2(pts[i][1]-f.y,pts[i][0]-f.x)-Math.atan2(pts[i-1][1]-f.y,pts[i-1][0]-f.x);
+      d=Math.atan2(Math.sin(d),Math.cos(d));sweep+=d;
+      if(Math.abs(sweep)>=2*Math.PI){end=i+1;break}
+    }
+    pts=pts.slice(0,end);f=fitCircle(pts);if(!f)return {ok:false,why:'Kein Kreis'};
+  }
+  if(Math.abs(sweep)<1.8*Math.PI*.99)return {ok:false,why:'Kein ganzer Kreis'};
+  if(f.r<15)return {ok:false,why:'Zu klein'};
+  const dev_=pts.reduce((s,p)=>s+Math.abs(Math.hypot(p[0]-f.x,p[1]-f.y)-f.r),0)/pts.length/f.r;
+  return {ok:true,round:Math.max(0,100-200*dev_),f};
+}
+function circleTurn(){
+  const svg=board();let pts=null,path=null,used=false;
+  pointer(svg,p=>{if(used)return;pts=[p];path=poly(pts,'#f2c14e',1);svg.replaceChildren(path)},
+    p=>{if(pts){pts.push(p);path.setAttribute('points',pts.map(q=>q.join(',')).join(' '))}},
+    ()=>{
+      if(!pts)return;
+      const length=pts.slice(1).reduce((s,p,i)=>s+Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1]),0);
+      if(length<30){pts=null;svg.replaceChildren();app.querySelector('.hint').textContent='Abgerutscht? Fang nochmal an.';return}
+      used=true;const drawn=pts,res=judgeCircle(drawn);pts=null;
+      const draw=(s,col)=>s.append(poly(drawn,col,.8));
+      const own=board();draw(own,'#f2c14e');
+      if(res.ok)own.append(sv('circle',{cx:res.f.x,cy:res.f.y,r:res.f.r,fill:'none',stroke:'#f5f5f2','stroke-width':.4,'stroke-dasharray':'2 2'}));
+      answer(res.ok?100-res.round:100,res.ok?de(res.round)+' % rund':res.why,draw,own);
+    });
+  field('Zeichne einen runden Kreis',svg,'Ein Strich, ein Versuch. Nicht zu klein.');
+}
+
+/* ----- Winkel ----- */
+const arm=(deg,col,w=1.6,extra)=>{const a=deg*Math.PI/180;return line(50,50,50+42*Math.cos(a),50-42*Math.sin(a),col,w,extra)};
+function angleTurn(){
+  const svg=board(),base=G.rot,side=Math.random()<.5?1:-1;let cur=base+side*3;
+  const move=arm(cur,'#f2c14e');
+  svg.append(arm(base,'#f5f5f2'),move,sv('circle',{cx:50,cy:50,r:2,fill:'#f5f5f2'}));
+  const between=a=>{const d=((a-base)%360+540)%360-180;return d};
+  const turnTo=p=>{if(Math.hypot(p[0]-50,p[1]-50)<4)return;cur=Math.atan2(50-p[1],p[0]-50)*180/Math.PI;const a=cur*Math.PI/180;move.setAttribute('x2',50+42*Math.cos(a));move.setAttribute('y2',50-42*Math.sin(a))};
+  pointer(svg,turnTo,turnTo);
+  field('Stell '+G.deg+'° ein',svg,'Dreh den gelben Schenkel.',main('Fertig',()=>{
+    const signed=between(cur),got=Math.abs(signed),at=base+signed;
+    answer(Math.abs(got-G.deg),Math.round(got)+'°',(s,col)=>{const flip=signed<0?base-(at-base):at;s.append(arm(flip,col,.9))});
+  }));
+}
+
+/* ----- Versteckter Punkt ----- */
+function makePath(){
+  const a=rint(1,3);let b=rint(1,3);if(b===a)b=a%3+1;
+  const p=rnd(0,6.28),q=rnd(0,6.28),pts=[],dist_=[0];
+  for(let i=0;i<=4000;i++){const t=i/4000*Math.PI*8;pts.push([50+40*Math.sin(a*t+p),50+40*Math.sin(b*t+q)]);
+    if(i)dist_.push(dist_[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]))}
+  return {pts,dist:dist_};
+}
+/* gleiche Geschwindigkeit auf der ganzen Bahn: 17 Feldbreiten-Prozent je Sekunde */
+function where(sec){const d=sec*17,D=G.path.dist;let lo=0,hi=D.length-1;while(lo<hi){const m=(lo+hi)>>1;if(D[m]<d)lo=m+1;else hi=m}return G.path.pts[lo]}
+const cross=(p,col,w=.8)=>{const g=sv('g');g.append(line(p[0]-5,p[1],p[0]+5,p[1],col,w),line(p[0],p[1]-5,p[0],p[1]+5,col,w),sv('circle',{cx:p[0],cy:p[1],r:2.5,fill:'none',stroke:col,'stroke-width':w}));return g};
+function dotTurn(){
+  const svg=board(),ball=sv('circle',{r:3,fill:'#f2c14e',cx:where(0)[0],cy:where(0)[1]});svg.append(ball);
+  const start=main('Start',run), total=G.seen+G.hidden;
+  field('Wo ist der Punkt beim Signal?',svg,'Er verschwindet und läuft unsichtbar weiter.',start);
+  function run(){
+    try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+    start.disabled=true;const me=screenNo,t0=performance.now();
+    const step=now=>{
+      if(me!==screenNo)return;
+      const s=Math.max(0,(now-t0)/1000);
+      if(s>=total){beep(1);return place()}
+      const p=where(s);ball.setAttribute('cx',p[0]);ball.setAttribute('cy',p[1]);
+      ball.setAttribute('visibility',s<G.seen?'visible':'hidden');
+      requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }
+  function place(){
+    const pos=[50,50],mark=cross(pos,'#f2c14e');let last=null;
+    svg.replaceChildren(sv('rect',{x:0,y:0,width:100,height:100,fill:'none',stroke:'#f2c14e','stroke-width':2}),mark);
+    pointer(svg,p=>last=p,p=>{pos[0]=Math.min(100,Math.max(0,pos[0]+p[0]-last[0]));pos[1]=Math.min(100,Math.max(0,pos[1]+p[1]-last[1]));last=p;mark.setAttribute('transform',`translate(${pos[0]-50} ${pos[1]-50})`)});
+    app.querySelector('.hint').textContent='Jetzt! Schieb das Fadenkreuz an die Stelle.';
+    start.textContent='Fertig';start.disabled=false;
+    start.onclick=()=>{const t=where(total),tip=[...pos];answer(Math.hypot(tip[0]-t[0],tip[1]-t[1]),'',(s,col)=>s.append(cross(tip,col)))};
+  }
+}
+
+/* ----- Schätzblick ----- */
+function countTurn(){
+  const svg=board(),show_=main('Zeigen',flash);
+  field('Wie viele Punkte?',svg,'Du siehst sie 2 Sekunden.',show_);
+  function flash(){
+    show_.disabled=true;
+    const pts=[];let gap=6;
+    for(let tries=0;pts.length<G.count;tries++){
+      const p=[rnd(3,97),rnd(3,97)];
+      if(pts.every(q=>Math.hypot(p[0]-q[0],p[1]-q[1])>=gap))pts.push(p);
+      if(tries%400===399)gap*=.9;
+    }
+    svg.replaceChildren(...pts.map(p=>sv('circle',{cx:p[0],cy:p[1],r:1.7,fill:'#f5f5f2'})));
+    later=setTimeout(guess,2000);
+  }
+  function guess(){
+    const input=el('input',{class:'guess',type:'text',inputmode:'numeric',maxlength:'3','aria-label':'Deine Schätzung',autocomplete:'off'});
+    const ok=main('Fertig',()=>{const n=+input.value;if(!input.value)return;answer(Math.abs(n-G.count)/G.count*100,String(n),null)},true);
+    input.oninput=()=>{input.value=input.value.replace(/\D/g,'');ok.disabled=!input.value};
+    input.onkeydown=e=>{if(e.key==='Enter')ok.click()};
+    const p=G.order[G.idx];
+    show(topBar([dot(p),p]),augeLab(),el('div',{class:'task'},'Wie viele waren es?'),input,ok);
+    input.focus();
+  }
+}
+
+/* ----- Auswertung ----- */
+function augePoints(err){
+  const f={easy:1.5,normal:1,hard:.6}[ac.diff];
+  const lim={split:[1,3,6],circle:[5,10,18],angle:[2,5,10],dot:[4,8,15],count:[5,10,20]}[G.task];
+  const i=lim.findIndex(x=>err<=x*f+1e-9);return i<0?0:3-i;
+}
+function truth(){
+  if(G.task==='count')return {title:'Es waren '+G.count};
+  if(G.task==='circle')return {title:'Die Kreise',svg:board()};
+  const svg=board();
+  if(G.task==='split'){baseLine(svg);let x=0;G.want.slice(0,-1).forEach(w=>{x+=w;const at=G.base.x0+(G.base.x1-G.base.x0)*x/100;svg.append(line(at,G.base.y-12,at,G.base.y+12,'#f5f5f2',.6,{'stroke-dasharray':'2 2'}))});return {title:G.goalText,svg}}
+  if(G.task==='angle'){svg.append(arm(G.rot,'#f5f5f2'),arm(G.rot+G.deg,'#f5f5f2',.8,{'stroke-dasharray':'3 2'}));return {title:'Ziel: '+G.deg+'°',svg}}
+  const t=G.seen+G.hidden,trail=s0=>{const a=[];for(let s=s0[0];s<=s0[1];s+=.05)a.push(where(s));return a};
+  svg.append(poly(trail([0,G.seen]),'#f5f5f2',.6),poly(trail([G.seen,t]),'#f5f5f2',.6,{'stroke-dasharray':'2 2'}),sv('circle',{cx:where(t)[0],cy:where(t)[1],r:3,fill:'#f5f5f2'}));
+  return {title:'Hier war er',svg};
+}
+function augeResults(){
+  const ranked=[...G.order].sort((a,b)=>G.ans[a].err-G.ans[b].err);
+  const info=p=>{const a=G.ans[p],e=de(a.err);
+    return {split:a.text+' · '+e+' daneben',circle:a.text,angle:a.text+' · '+Math.round(a.err)+'° daneben',dot:e+' % der Feldbreite daneben',count:a.text+' geschätzt · '+e+' % daneben'}[G.task]};
+  const t=truth();if(t.svg)ranked.forEach(p=>G.ans[p].draw(t.svg,color(p)));
+  let tag={},note='',next=augeRound,label='Nächste Runde';
+  if(G.elim){
+    const worst=G.ans[ranked[ranked.length-1]].err, losers=ranked.filter(p=>G.ans[p].err===worst);
+    if(losers.length>1){G.tie=losers;ranked.forEach(p=>tag[p]=losers.includes(p)?'Stechen':'Weiter');note='Gleichstand: '+losers.join(' und ')+' stechen.';label='Zum Stechen'}
+    else{const out=losers[0];G.tie=null;G.out.unshift(out);G.alive=G.alive.filter(p=>p!==out);ranked.forEach(p=>tag[p]=p===out?'Raus':'Weiter');if(G.alive.length===1){next=podium;label='Siegerehrung'}}
+    if(ac.chooser==='out'){if(!G.tie)G.chooser=losers[0]}
+    else G.chooser=ac.chooser==='best'?ranked.find(p=>G.alive.includes(p)):[...ranked].reverse().find(p=>G.alive.includes(p));
+  }else{
+    ranked.forEach(p=>{const n=augePoints(G.ans[p].err);G.scores[p]+=n;tag[p]=n?'+'+n:'0'});
+    G.chooser=ac.chooser==='best'?ranked[0]:ranked[ranked.length-1];
+    if(ac.end==='rounds'?G.round>=ac.rounds:G.names.some(p=>G.scores[p]>=ac.goal)){next=podium;label='Siegerehrung'}
+  }
+  show(el('div',{class:'bar end'},quitBtn()),augeLab(),h1(t.title),t.svg,
+    ranked.map(p=>el('div',{class:'row'},el('div',{},el('b',{},dot(p),p),el('small',{},info(p)+(G.elim?'':' · gesamt '+G.scores[p]))),el('span',{class:'pts'},tag[p]))),
+    note&&lab(note),main(label,next));
 }
 
 /* ---------- Siegertreppchen ---------- */
