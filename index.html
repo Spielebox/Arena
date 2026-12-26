@@ -97,6 +97,7 @@ svg{width:100%;height:auto;display:block}
 .brow .bar{flex:none}.brow .hint{flex:1;color:#b4b6bd}.brow .left{font-size:40px;color:#d9c08c;min-width:56px}
 .word{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;line-height:1.05;overflow:hidden}
 .taps{display:flex;gap:10px;flex:none}.taps[hidden]{display:none}.taps button{flex:1;font-size:20px;font-weight:800}
+.foot{height:56px;flex:none;display:flex;flex-direction:column;align-items:center;justify-content:center}.foot>b{font-size:24px}
 </style>
 </head>
 <body>
@@ -1586,9 +1587,7 @@ function orderPlace(){
 }
 const orderRow=(q,cls='',right)=>el('div',{class:'row '+cls},el('div',{},el('b',{},dot(q),q),G.said[q]&&el('small',{},G.said[q])),right!=null&&el('span',{class:'pts'},String(right)));
 const undoButton=()=>el('button',{class:'quit',onclick:()=>{const q=G.history.pop();G.row.splice(G.row.indexOf(q),1);orderPlace()}},'‹ Letztes Einordnen ändern');
-function orderReady(){
-  show(el('div',{class:'bar end'},quitBtn()),themeLab(),themeBox(),G.row.map(q=>orderRow(q)),undoButton(),main('Zahlen aufdecken',orderReveal));
-}
+const orderReady=()=>orderReveal(0);
 /* längste aufsteigende Teilfolge: diese Plätze stimmen */
 function longestRun(a){
   const len=a.map(()=>1),prev=a.map(()=>-1);
@@ -1597,17 +1596,17 @@ function longestRun(a){
   while(i>=0){out.add(i);i=prev[i]}
   return out;
 }
-/* k = schon aufgedeckte Zahlen, von oben nach unten; Wertung erst, wenn alle offen sind */
+/* k = schon aufgedeckte Zahlen, von oben nach unten. Ein Bildschirm für alle Schritte, damit nichts springt;
+   unter der Liste liegt ein Feld fester Höhe für Korrektur bzw. Ergebnis. */
 function orderReveal(k=0){
-  if(typeof k!=='number')k=0;
   const good=longestRun(G.row.map(q=>G.num[q])),n=good.size,all=G.row.length,done=k>=all;
   const last=G.round>=oc.rounds;
-  const go=main(done?(last?'Ergebnis':'Nächste Runde'):'Nächste Zahl aufdecken',
+  const go=main(done?(last?'Ergebnis':'Nächste Runde'):k?'Nächste Zahl aufdecken':'Erste Zahl aufdecken',
     done?()=>{G.total+=n;G.max+=all;if(last)return orderEnd();G.round++;orderRound()}:()=>orderReveal(k+1),done);
   const y=scrollY;
-  show(el('div',{class:'bar end'},quitBtn()),themeLab(),h1(!done?'Aufdecken':n===all?'Perfekt!':n+' von '+all+' richtig'),
-    lab(done?(n===1?'1 Punkt':n+' Punkte')+' für alle':'Von klein nach groß.'),themeBox(),
-    G.row.map((q,i)=>orderRow(q,done?(good.has(i)?'good':'bad'):'',i<k?G.num[q]:'?')),go);
+  show(el('div',{class:'bar end'},quitBtn()),themeLab(),themeBox(),
+    G.row.map((q,i)=>orderRow(q,done?(good.has(i)?'good':'bad'):'',i<k?G.num[q]:'?')),
+    el('div',{class:'foot'},!k&&undoButton(),done&&[el('b',{},n===all?'Perfekt!':n+' von '+all+' richtig'),lab((n===1?'1 Punkt':n+' Punkte')+' für alle')]),go);
   scrollTo(0,y);
   if(done)setTimeout(()=>go.disabled=false,800);
 }
