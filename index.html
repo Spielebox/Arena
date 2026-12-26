@@ -13,11 +13,11 @@
 html,body{margin:0;background:#17181c;color:#f5f5f2;font-family:system-ui,-apple-system,sans-serif}
 body{-webkit-user-select:none;user-select:none}
 #app{max-width:480px;margin:0 auto;min-height:100dvh;display:flex;flex-direction:column;gap:14px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
-h1{margin:0;font-size:40px;line-height:1.1;font-weight:800;overflow-wrap:anywhere}
+h1{margin:0;font-size:min(40px,9.6vw);line-height:1.1;font-weight:800;overflow-wrap:anywhere}
 button,input{font:inherit;border:0;color:inherit}
 button{cursor:pointer;background:#2a2c33;border-radius:14px;min-height:48px;padding:8px 14px;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offset:2px}
-.on,.main{background:#f5f5f2;color:#17181c;font-weight:700}
+.on,.main{background:var(--acc,#f5f5f2);color:#17181c;font-weight:700}
 .main{margin-top:auto;min-height:64px;border-radius:20px;font-size:20px;font-weight:800;flex:none}
 .main:disabled{opacity:.4}
 .lab{font-size:15px;color:#b4b6bd}
@@ -81,7 +81,7 @@ svg{width:100%;height:auto;display:block}
 .slider.h{background:linear-gradient(90deg,#f00,#ff0,#0f0,#0ff,#00f,#f0f,#f00)}
 .slider::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;border-radius:50%;background:#fff;border:4px solid #17181c}
 .cats{display:flex;flex-wrap:wrap;gap:8px}.cats button{font-size:15px}
-.dial{flex:none}.aim{width:100%;touch-action:none;cursor:pointer}
+.dial{flex:none}#app.fixed .dial{max-height:30dvh}@media(max-height:600px){#app.fixed .dial{max-height:22dvh}#app.fixed .mid{gap:8px}}.aim svg{pointer-events:none}.aim{width:100%;touch-action:none;cursor:pointer}
 .ends{display:flex;justify-content:space-between;gap:10px;width:100%;flex:none}.ends span{flex:1;min-width:0;background:#2a2c33;border-radius:14px;padding:10px;font-weight:800;text-align:left;overflow-wrap:anywhere;hyphens:auto}.ends span+span{text-align:right}
 .seg.lr{width:100%}.seg.lr button{min-height:64px;font-size:20px;font-weight:800}
 .teams{align-items:start}.teams>div{display:flex;flex-direction:column;gap:10px;min-width:0}
@@ -123,7 +123,7 @@ function show(...n){
   const opt=n[0]&&n[0].cam?n.shift():null;
   screenNo++;clearInterval(timer);clearTimeout(later);timer=null;if(wake){wake.release().catch(()=>{});wake=null}
   if(!opt)stopCam();
-  app.classList.remove('fixed');app.replaceChildren(...n.flat().filter(Boolean));window.scrollTo(0,0)}
+  app.classList.remove('fixed');app.style.removeProperty('--acc');app.replaceChildren(...n.flat().filter(Boolean));window.scrollTo(0,0)}
 function seg(opts,val,fn){return el('div',{class:'seg'},opts.map(([v,t])=>el('button',{class:v===val?'on':'','aria-pressed':String(v===val),onclick:()=>fn(v)},t)))}
 function stepper(val,min,max,fmt,fn,inc=1){
   return el('div',{class:'step'},
@@ -1345,13 +1345,13 @@ function nextGuesser(){
 function waveAim(who){
   let pos=90,drag=false;
   const box=el('div',{class:'aim'});
-  const draw=()=>box.replaceChildren(dial(null,[[pos,WPINK]]));
+  box.append(dial(null,[[pos,WPINK]]));
+  const draw=()=>{const[x,y]=polar(pos,150);box.querySelectorAll('line').forEach(l=>{l.setAttribute('x2',x);l.setAttribute('y2',y)})};
   const move=e=>{const r=box.firstChild.getBoundingClientRect(),k=r.width/340,x=(e.clientX-r.left)/k-170,y=170-(e.clientY-r.top)/k;
     pos=y<0?(x<0?0:180):180-Math.atan2(y,x)*180/Math.PI;draw()};
   box.onpointerdown=e=>{drag=true;box.setPointerCapture(e.pointerId);move(e)};
   box.onpointermove=e=>{if(drag)move(e)};
   box.onpointerup=box.onpointercancel=()=>{drag=false};
-  draw();
   show(topBar([dot(who),who]),waveLab(),el('div',{class:'mid'},box,ends(),lab('Zeiger auf der Skala ziehen. '+(G.teams?'Hinweis von '+G.giver+'. '+G.giver+' rät nicht mit.':'Hinweis von '+G.giver+'.'))),
     el('div',{class:'hint'}),main('Festlegen',()=>{if(G.teams){G.guess=pos;waveSide()}else{G.guesses[who]=pos;nextGuesser()}}));
   app.classList.add('fixed');
@@ -1410,6 +1410,14 @@ function podium(){
     G.targets&&[lab('Eure Zielfarben'),el('div',{class:'chips'},G.targets.map(c=>swatchBox(c,'mini')))],
     main('Nochmal spielen',G.restart),el('button',{onclick:()=>{G=null;home()}},'Zur Startseite'));
 }
+/* Einstellungsmenüs in der Farbe des Spiels */
+const tint=(fn,col)=>function(...a){fn(...a);app.style.setProperty('--acc',col)};
+settings=tint(settings,'#f2c14e');
+farbSettings=tint(farbSettings,'#1f8a8c');stockScreen=tint(stockScreen,'#1f8a8c');
+augeSettings=tint(augeSettings,'#e8634a');
+pathSettings=tint(pathSettings,'#8b6fd8');
+lettersSettings=tint(lettersSettings,'#4a90e2');
+waveSettings=tint(waveSettings,'#d6589f');ownScreen=tint(ownScreen,'#d6589f');teamScreen=tint(teamScreen,'#d6589f');
 home();
 </script>
 </body>
