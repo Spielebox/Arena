@@ -26,7 +26,7 @@ button:focus-visible,input:focus-visible{outline:3px solid #f2c14e;outline-offse
 .step button{width:56px;height:56px;font-size:28px}
 .step b{font-size:30px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
-.add{display:flex;gap:8px}.add input{flex:1;min-width:0;background:#2a2c33;border-radius:14px;padding:0 14px;-webkit-user-select:text;user-select:text;font-size:16px}
+.add{display:flex;gap:8px}.add input{flex:1;min-width:0;min-height:48px;background:#2a2c33;border-radius:14px;padding:0 14px;-webkit-user-select:text;user-select:text;font-size:16px}
 .card{display:flex;align-items:center;gap:16px;padding:16px;border-radius:24px;text-align:left}
 .card i{width:56px;height:56px;border-radius:16px;flex:none;overflow:hidden}
 .logo{width:min(100%,190px);margin:-12px auto -16px;flex:none;mix-blend-mode:lighten}.title{text-align:center}
@@ -86,6 +86,17 @@ svg{width:100%;height:auto;display:block}
 .seg.lr{width:100%}.seg.lr button{min-height:64px;font-size:20px;font-weight:800}
 .teams{align-items:start}.teams>div{display:flex;flex-direction:column;gap:10px;min-width:0}
 .mid .dot+*{min-width:0}
+.theme{width:100%;flex:none;background:#4caf6d;color:#17181c;border-radius:22px;padding:14px;text-align:center}.theme>b{display:block;font-size:24px}.theme>div{display:flex;justify-content:space-between;gap:10px;margin-top:6px;font-size:14px;font-weight:700}.theme span+span{text-align:right}
+.secret{font-size:96px;line-height:1;font-weight:900;color:#4caf6d}
+.slot{flex:none;background:none;border:2px dashed #6d707a;color:#b4b6bd}.end{font-size:14px;color:#b4b6bd;text-align:center}
+.row.good{box-shadow:inset 0 0 0 3px #4caf6d}.row.bad{box-shadow:inset 0 0 0 3px #c0392b}
+.word-row{width:100%;text-align:left;flex:none}
+.brow{position:fixed;left:0;top:0;width:100vw;height:100dvh;z-index:5;background:#17181c;display:flex;flex-direction:column;gap:10px;padding:max(14px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+@media (orientation:portrait){.brow{width:100dvh;height:100vw;left:100vw;transform-origin:0 0;transform:rotate(90deg);padding:14px max(20px,env(safe-area-inset-bottom)) 14px max(20px,env(safe-area-inset-top))}}
+.brow.yes{background:#2e8b47}.brow.no{background:#a93226}
+.brow .bar{flex:none}.brow .hint{flex:1;color:#b4b6bd}.brow .left{font-size:40px;color:#d9c08c;min-width:56px}
+.word{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:900;line-height:1.05;overflow:hidden}
+.taps{display:flex;gap:10px;flex:none}.taps[hidden]{display:none}.taps button{flex:1;font-size:20px;font-weight:800}
 </style>
 </head>
 <body>
@@ -117,11 +128,11 @@ function el(tag,attrs={},...kids){
 const h1=t=>el('h1',{},t), lab=t=>el('div',{class:'lab'},t);
 const main=(t,fn,dis)=>el('button',{class:'main',onclick:fn,disabled:!!dis},t);
 /* jeder Bildschirmwechsel stoppt Uhr, Wartezeiten und (außerhalb der Kamera) die Kamera */
-let cam=null,timer=null,later=null,wake=null,screenNo=0;
+let cam=null,cleanup=null,timer=null,later=null,wake=null,screenNo=0;
 function stopCam(){if(cam){cam.getTracks().forEach(t=>t.stop());cam=null}}
 function show(...n){
   const opt=n[0]&&n[0].cam?n.shift():null;
-  screenNo++;clearInterval(timer);clearTimeout(later);timer=null;if(wake){wake.release().catch(()=>{});wake=null}
+  screenNo++;if(cleanup){cleanup();cleanup=null}clearInterval(timer);clearTimeout(later);timer=null;if(wake){wake.release().catch(()=>{});wake=null}
   if(!opt)stopCam();
   app.classList.remove('fixed');app.style.removeProperty('--acc');app.replaceChildren(...n.flat().filter(Boolean));window.scrollTo(0,0)}
 function seg(opts,val,fn){return el('div',{class:'seg'},opts.map(([v,t])=>el('button',{class:v===val?'on':'','aria-pressed':String(v===val),onclick:()=>fn(v)},t)))}
@@ -178,6 +189,8 @@ function manage(){
 /* ---------- Startseite ---------- */
 const icon=body=>'<svg viewBox="0 0 56 56" fill="#17181c">'+body+'</svg>';
 const ICONS={
+  'Reihenfolge':icon('<rect x="11" y="33" width="9" height="13" rx="2.5"/><rect x="23.5" y="23" width="9" height="23" rx="2.5"/><rect x="36" y="11" width="9" height="35" rx="2.5"/>'),
+  'Stirnraten':icon('<circle cx="28" cy="32" r="16" fill="none" stroke="#17181c" stroke-width="4.5"/><rect x="9" y="10" width="38" height="18" rx="4"/><text x="28" y="24.5" text-anchor="middle" font-size="15" font-weight="800" fill="#d9c08c">?</text><circle cx="22" cy="35" r="2.8"/><circle cx="34" cy="35" r="2.8"/><path d="M22.5 41q5.5 3.5 11 0" fill="none" stroke="#17181c" stroke-width="3" stroke-linecap="round"/>'),
   'Wellenlänge':icon('<path d="M8 39a20 20 0 0 1 40 0" fill="none" stroke="#17181c" stroke-width="5" stroke-linecap="round"/><path d="M28 39L32.5 22.2A17.4 17.4 0 0 1 40.3 26.7z" opacity=".35"/><path d="M28 39L37 26" stroke="#17181c" stroke-width="4.5" stroke-linecap="round"/><circle cx="28" cy="39" r="5"/>'),
   'Zeitgefühl':icon('<circle cx="28" cy="31" r="14" fill="none" stroke="#17181c" stroke-width="5"/><path d="M23 9h10v5H23zM25.5 13h5v5h-5z"/><path d="M25.5 31 34 21.5l1.5 1.5-5.5 10z"/><circle cx="28" cy="31" r="3"/>'),
   'Farbjagd':icon('<path d="M10 20V10h10M36 10h10v10M46 36v10H36M20 46H10V36" fill="none" stroke="#17181c" stroke-width="5"/><path d="M28 15c5 7 9 11 9 16a9 9 0 0 1-18 0c0-5 4-9 9-16z"/>'),
@@ -196,7 +209,9 @@ function home(){
     card('Augenmaß','Schätzt genau','#e8634a',players.length>=2?augeSettings:null),
     card('Gedächtnispfad','Merkt euch den Weg','#8b6fd8',players.length>=2?pathSettings:null),
     card('Buchstabenjagd','Findet etwas mit …','#4a90e2',players.length>=2?lettersSettings:null),
-    card('Wellenlänge',players.length>=3?'Denkt wie die anderen':'Ab 3 Personen','#d6589f',players.length>=3?waveSettings:null));
+    card('Wellenlänge',players.length>=3?'Denkt wie die anderen':'Ab 3 Personen','#d6589f',players.length>=3?waveSettings:null),
+    card('Reihenfolge',players.length>=3?'Sortiert euch ein':'Ab 3 Personen','#4caf6d',players.length>=3?orderSettings:null),
+    card('Stirnraten','Ratet mit Köpfchen','#d9c08c',players.length>=2?headSettings:null));
 }
 
 /* ---------- Einstellungen ---------- */
@@ -1309,9 +1324,9 @@ function waveTurn(){
   handover(G.giver,'Nur '+G.giver+' darf jetzt schauen.','Ziel zeigen',waveClue);
 }
 const waveLab=()=>lab('Runde '+G.round+(wc.end==='rounds'?' von '+(G.teams?wc.trounds:wc.rounds):'')+(G.teams?' · '+G.team:''));
-function handover(who,text,button,next){
+function handover(who,text,button,next,head=waveLab()){
   const go=main(button,next,true);
-  show(el('div',{class:'bar end'},quitBtn()),waveLab(),el('div',{class:'mid'},lab('Gebt das Handy an'),el('h1',{},dot(who),who),lab(text)),el('div',{class:'hint'}),go);
+  show(el('div',{class:'bar end'},quitBtn()),head,el('div',{class:'mid'},lab('Gebt das Handy an'),el('h1',{},dot(who),who),lab(text)),el('div',{class:'hint'}),go);
   setTimeout(()=>go.disabled=false,600);
 }
 const ends=()=>el('div',{class:'ends'},el('span',{},'‹ '+G.pair[0]),el('span',{},G.pair[1]+' ›'));
@@ -1392,6 +1407,297 @@ function waveReveal(){
   setTimeout(()=>go.disabled=false,800);
 }
 
+/* ---------- Reihenfolge: Themen (Thema|1|100) ---------- */
+const THEMES=`Tiere|harmlos|lebensgefährlich
+Tiere|winzig|riesig
+Tiere|langsam|schnell
+Tiere|hässlich|niedlich
+Haustiere|pflegeleicht|extrem aufwendig
+Essen|eklig|köstlich
+Essen|sehr gesund|sehr ungesund
+Gewürze und Soßen|mild|höllisch scharf
+Frühstück|trauriges Frühstück|Traumfrühstück
+Pizzabeläge|geht gar nicht|unbedingt drauf
+Getränke|macht müde|macht wach
+Snacks|billig|teuer
+Desserts|langweilig|himmlisch
+Gerichte|in 1 Minute fertig|dauert ewig
+Obst und Gemüse|unbeliebt|heiß begehrt
+Berufe|ungefährlich|lebensgefährlich
+Berufe|schlecht bezahlt|sehr gut bezahlt
+Berufe|langweilig|spannend
+Berufe|kann jeder|jahrelange Ausbildung
+Berufe|stinkt nach Arbeit|duftet herrlich
+Gegenstände|federleicht|tonnenschwer
+Gegenstände|billig|unbezahlbar
+Gegenstände|nutzlos|unverzichtbar
+Gegenstände im Haushalt|leise|ohrenbetäubend
+Dinge im Koffer|unwichtig|auf keinen Fall vergessen
+Dinge für die einsame Insel|völlig sinnlos|überlebenswichtig
+Dinge in der Handtasche|selten gebraucht|ständig gebraucht
+Geschenke|furchtbar|perfekt
+Geräusche|angenehm|unerträglich
+Gerüche|Gestank|herrlicher Duft
+Fortbewegung|langsam|schnell
+Fortbewegung|sicher|halsbrecherisch
+Reiseziele|bloß nicht|sofort hin
+Reiseziele|nah|unfassbar weit
+Orte|total öde|total aufregend
+Orte|sicher|gefährlich
+Orte zum Schlafen|Albtraum|Luxus
+Orte für ein erstes Date|ganz schlecht|perfekt
+Sportarten|gemütlich|extrem anstrengend
+Sportarten|ungefährlich|riskant
+Sportarten|langweilig zum Zuschauen|mitreißend
+Hobbys|spottbillig|sündhaft teuer
+Hobbys|peinlich|cool
+Freizeitaktivitäten|entspannend|Nervenkitzel
+Partyspiele und Partyaktionen|Stimmungskiller|Stimmungsgarant
+Filme|zum Einschlafen|superspannend
+Filme|todtraurig|zum Totlachen
+Lieder|Schlaflied|Abrissparty
+Berühmte Personen (auch erfunden)|schwach|unbesiegbar
+Märchenfiguren|böse|gut
+Superkräfte|nutzlos|allmächtig
+Fabelwesen|harmlos|furchterregend
+Dinge, die Angst machen|leichtes Kribbeln|pure Panik
+Ausreden fürs Zuspätkommen|unglaubwürdig|absolut glaubwürdig
+Dinge, die man im Büro tun kann|völlig okay|Kündigungsgrund
+Kollegenangewohnheiten|liebenswert|unerträglich
+Aufgaben im Haushalt|macht Spaß|Höchststrafe
+Dinge, die man verlieren kann|egal|Katastrophe
+Sätze beim ersten Date|Totalausfall|bezaubernd
+Dinge, die man nachts hört|beruhigend|Gänsehaut
+Erfindungen|unwichtig|Meilenstein der Menschheit
+Kleidungsstücke|unbequem|saubequem
+Kleidungsstücke|schrecklich|todschick
+Möbel und Einrichtung|unnötig|unverzichtbar
+Werkzeuge|harmlos|gefährlich
+Küchengeräte|verstaubt im Schrank|täglich im Einsatz
+Apps und Technik|überflüssig|lebensnotwendig
+Schulfächer|leicht|schwer
+Weihnachtsdinge|nervig|wunderschön
+Sommerdinge|furchtbar|herrlich
+Winterdinge|furchtbar|herrlich
+Naturereignisse|harmlos|zerstörerisch
+Pflanzen|winzig|gigantisch
+Bauwerke|klein|gewaltig
+Dinge, die rund sind|winzig|riesig
+Alltagssituationen|angenehm|oberpeinlich
+Wartezeiten|sofort vorbei|endlos
+Schmerzen im Alltag|kaum spürbar|zum Schreien
+Gründe zu feiern|kaum der Rede wert|Riesenfest
+Dinge, die man sammelt|wertlos|wertvoll
+Mutproben|lächerlich|wahnsinnig
+Dinge für die Zombie-Apokalypse|nutzlos|unbezahlbar
+Superhelden-Namen (selbst erfunden)|lahm|legendär
+Spitznamen|peinlich|cool
+Kosenamen|grauenhaft|süß
+Lebensträume|leicht erreichbar|fast unmöglich
+Versprechen|schnell gehalten|kaum zu halten
+Partygäste|will keiner|wollen alle
+Mitbewohner-Eigenschaften|Albtraum|Traum
+Autos und Fahrzeuge|Schrottkiste|Traumschlitten
+Instrumente|leicht zu lernen|sehr schwer
+Instrumente|angenehm für Nachbarn|Lärmbelästigung
+Dinge, die man in der Sauna mitnimmt|sinnvoll|völlig absurd
+Camping-Ausrüstung|überflüssig|unverzichtbar
+Dinge im Supermarkt|wird selten gekauft|landet immer im Wagen
+Jobs für Kinder im Haushalt|beliebt|verhasst
+Dinge aus der Kindheit|vergessen|unvergesslich
+Montagmorgen-Erlebnisse|halb so wild|Tag gelaufen`.split('\n');
+/* ---------- Stirnraten: Begriffe ---------- */
+const WORDS={
+'Tiere':'Elefant,Pinguin,Giraffe,Känguru,Faultier,Krokodil,Eule,Delfin,Igel,Flamingo,Gorilla,Schmetterling,Krabbe,Schlange,Pfau,Maulwurf,Kamel,Frosch,Biber,Hai,Papagei,Schildkröte,Eichhörnchen,Fledermaus,Nilpferd,Huhn,Qualle,Zebra,Regenwurm,Wal',
+'Berufe':'Zahnarzt,Feuerwehrmann,Friseurin,Pilot,Bäcker,Lehrerin,Polizist,Dirigent,Koch,Briefträger,Astronaut,Maurer,Tierärztin,Kellner,Fotograf,Schornsteinfeger,Richterin,Gärtner,Bademeister,Zauberer,Busfahrer,Metzger,Schneiderin,Förster,Imker,Kapitän,Müllwerker,Dachdecker,Clown,Archäologe',
+'Gegenstände':'Regenschirm,Zahnbürste,Staubsauger,Leiter,Schere,Wecker,Kopfkissen,Toaster,Brille,Koffer,Gießkanne,Hammer,Fernbedienung,Kerze,Rucksack,Föhn,Schlüssel,Trampolin,Fernglas,Korkenzieher,Bügeleisen,Luftpumpe,Klobürste,Nussknacker,Wäscheklammer,Taschenlampe,Reißverschluss,Hängematte,Lupe,Schneebesen',
+'Essen und Trinken':'Spaghetti,Wassermelone,Popcorn,Sushi,Brezel,Zuckerwatte,Zwiebel,Döner,Pfannkuchen,Zitrone,Schokolade,Gummibärchen,Currywurst,Avocado,Käsefondue,Kaugummi,Knoblauch,Glühwein,Milchshake,Spiegelei,Ananas,Lakritz,Pommes,Rosenkohl,Honig,Lebkuchen,Espresso,Chili,Brokkoli,Eiswürfel',
+'Sport und Hobbys':'Skifahren,Bogenschießen,Surfen,Boxen,Angeln,Stricken,Klettern,Tanzen,Bowling,Reiten,Tauchen,Yoga,Gewichtheben,Eiskunstlauf,Schach,Golf,Fechten,Rudern,Jonglieren,Töpfern,Tischtennis,Fallschirmspringen,Darts,Seilspringen,Camping,Malen,Volleyball,Hürdenlauf,Minigolf,Turmspringen',
+'Tätigkeiten':'Zähne putzen,Fenster putzen,Einparken,Niesen,Geschenk einpacken,Rasen mähen,Schnarchen,Baby wickeln,Autogramm geben,Zwiebeln schneiden,Selfie machen,Krawatte binden,Schlittschuh laufen,Holz hacken,Luftballon aufblasen,Schuhe binden,Kuchen backen,Haare föhnen,Reifen wechseln,Teig kneten,Verschlafen,Blumen pflücken,Koffer packen,Gassi gehen,Schneeball werfen,Mücke jagen,Heimlich naschen,Trampolin springen,Nägel lackieren,Zelt aufbauen',
+'Figuren und Sagen':'Rotkäppchen,Dornröschen,Schneewittchen,Aschenputtel,Rumpelstilzchen,Hänsel und Gretel,Froschkönig,Rapunzel,Frau Holle,Dracula,Frankensteins Monster,Robin Hood,Sherlock Holmes,Pinocchio,Münchhausen,Nikolaus,Osterhase,Zahnfee,Meerjungfrau,Einhorn,Drache,Vampir,Werwolf,Mumie,Pirat,Ritter,Hexe,Riese,Zwerg,Gespenst',
+'Orte':'Zahnarztpraxis,Schwimmbad,Flughafen,Zoo,Kino,Bäckerei,Leuchtturm,Wüste,Baustelle,Bibliothek,Zirkus,Bauernhof,Sauna,Friedhof,Jahrmarkt,Aufzug,Tankstelle,Skipiste,Weihnachtsmarkt,Fitnessstudio,Waschsalon,Gefängnis,Raumstation,U-Boot,Campingplatz,Museum,Standesamt,Dschungel,Autowaschanlage,Baumhaus'};
+/* Ziehen ohne Wiederholung, bis alle dran waren */
+function drawFresh(all,store){
+  let used=load(store,[]),free=all.filter(x=>!used.includes(x));
+  if(!free.length){used=used.filter(x=>!all.includes(x));free=all}
+  const x=free[Math.floor(Math.random()*free.length)];
+  used.push(x);save(store,used);return x;
+}
+
+/* ---------- Reihenfolge ---------- */
+const oc=Object.assign({rounds:5},load('arena.order',{}));
+let ownThemes=load('arena.themes',[]);
+const themeLab=()=>lab('Runde '+G.round+' von '+oc.rounds);
+const themeBox=()=>el('div',{class:'theme'},el('b',{},G.theme[0]),el('div',{},el('span',{},'1 = '+G.theme[1]),el('span',{},'100 = '+G.theme[2])));
+function orderSettings(){
+  const set=k=>v=>{oc[k]=v;save('arena.order',oc);orderSettings()};
+  show(el('button',{class:'quit',onclick:home},'‹ Zurück'),h1('Reihenfolge'),
+    lab('Jeder bekommt geheim eine Zahl von 1 bis 100 und nennt dazu ein passendes Beispiel. Nacheinander ordnet ihr alle gemeinsam ein. Zahlen sind tabu.'),
+    lab('Runden'),stepper(oc.rounds,1,20,v=>v+(v===1?' Runde':' Runden'),set('rounds')),
+    lab('Ihr spielt gemeinsam. Punkte gibt es für die längste richtige Folge.'),
+    lab((THEMES.length+ownThemes.length)+' Themen'),
+    el('button',{onclick:themeScreen},'Eigene Themen'+(ownThemes.length?' ('+ownThemes.length+')':'')),
+    main('Los geht’s',orderStart));
+}
+function themeScreen(){
+  const f=['Thema, z. B. Kollegenhobbys','1 bedeutet …','100 bedeutet …'].map(t=>el('input',{placeholder:t,maxlength:'34','aria-label':t}));
+  const add=()=>{const v=f.map(i=>i.value.trim().replaceAll('|','/'));if(v.some(x=>!x))return;
+    ownThemes.unshift(v.join('|'));save('arena.themes',ownThemes);themeScreen()};
+  f[2].onkeydown=e=>{if(e.key==='Enter')add()};
+  show(el('button',{class:'quit',onclick:orderSettings},'‹ Zurück'),h1('Eigene Themen'),
+    f.map(i=>el('div',{class:'add'},i)),el('button',{class:'on',onclick:add},'+ Dazu'),
+    ownThemes.map((t,i)=>{const[a,b,c]=t.split('|');return el('div',{class:'row'},el('div',{},el('b',{},a),el('small',{},'1 = '+b+' · 100 = '+c)),
+      el('button',{class:'icon','aria-label':'Thema löschen',onclick:e=>{const k=e.currentTarget;
+        if(k.dataset.armed){ownThemes.splice(i,1);save('arena.themes',ownThemes);themeScreen()}else{k.dataset.armed='1';k.textContent='?';k.classList.add('warn')}}},'🗑'))}));
+}
+function orderStart(){G={round:1,total:0,max:0,names:[...players]};orderRound()}
+function orderRound(){
+  const n=G.names.length,k=(G.round-1)%n;
+  G.order=[...G.names.slice(k),...G.names.slice(0,k)];
+  const nums=shuffled([...Array(100)].map((_,i)=>i+1));
+  G.num=Object.fromEntries(G.names.map((p,i)=>[p,nums[i]]));
+  G.said={};G.row=[];G.history=[];
+  orderTheme();
+}
+function orderTheme(){
+  G.theme=drawFresh([...THEMES,...ownThemes],'arena.themesUsed').split('|');
+  show(topBar('Euer Thema'),themeLab(),el('div',{class:'mid'},themeBox()),el('button',{onclick:orderTheme},'Anderes Thema'),main('Zahlen verteilen',()=>orderDeal(0)));
+}
+function orderDeal(i){
+  const p=G.order[i];
+  if(!p)return orderPlace();
+  handover(p,'Nur '+p+' darf schauen.','Meine Zahl zeigen',()=>{
+    show(topBar([dot(p),p]),themeLab(),el('div',{class:'mid'},themeBox(),el('div',{class:'secret'},String(G.num[p])),lab('Merk dir die Zahl und überleg dir ein Beispiel.')),
+      el('div',{class:'hint'}),main('Zahl verstecken',()=>orderDeal(i+1)));
+  },themeLab());
+}
+function orderPlace(){
+  const p=G.order[G.row.length];
+  if(!p)return orderReady();
+  const input=el('input',{placeholder:'Begriff (freiwillig)',maxlength:'24','aria-label':'Begriff von '+p,enterkeyhint:'done'});
+  input.value=G.said[p]||'';input.oninput=()=>G.said[p]=input.value;
+  input.onkeydown=e=>{if(e.key==='Enter')input.blur()};
+  const slot=i=>el('button',{class:'slot',onclick:()=>{G.said[p]=input.value.trim();G.row.splice(i,0,p);G.history.push(p);orderPlace()}},G.row.length?'+ hier einordnen':'+ in die Reihe stellen');
+  show(topBar([dot(p),p]),themeLab(),themeBox(),lab('Sag dein Beispiel. Wohin gehört es?'),el('div',{class:'add'},input),
+    el('div',{class:'end'},'▲ 1 = '+G.theme[1]),
+    slot(0),G.row.flatMap((q,i)=>[orderRow(q),slot(i+1)]),
+    el('div',{class:'end'},'▼ 100 = '+G.theme[2]),
+    G.history.length>0&&undoButton());
+}
+const orderRow=(q,cls='',right)=>el('div',{class:'row '+cls},el('div',{},el('b',{},dot(q),q),G.said[q]&&el('small',{},G.said[q])),right!=null&&el('span',{class:'pts'},String(right)));
+const undoButton=()=>el('button',{class:'quit',onclick:()=>{const q=G.history.pop();G.row.splice(G.row.indexOf(q),1);orderPlace()}},'‹ Letztes Einordnen ändern');
+function orderReady(){
+  show(el('div',{class:'bar end'},quitBtn()),themeLab(),themeBox(),G.row.map(q=>orderRow(q)),undoButton(),main('Zahlen aufdecken',orderReveal));
+}
+/* längste aufsteigende Teilfolge: diese Plätze stimmen */
+function longestRun(a){
+  const len=a.map(()=>1),prev=a.map(()=>-1);
+  a.forEach((v,i)=>{for(let j=0;j<i;j++)if(a[j]<v&&len[j]+1>len[i]){len[i]=len[j]+1;prev[i]=j}});
+  let i=len.indexOf(Math.max(...len));const out=new Set();
+  while(i>=0){out.add(i);i=prev[i]}
+  return out;
+}
+/* k = schon aufgedeckte Zahlen, von oben nach unten; Wertung erst, wenn alle offen sind */
+function orderReveal(k=0){
+  if(typeof k!=='number')k=0;
+  const good=longestRun(G.row.map(q=>G.num[q])),n=good.size,all=G.row.length,done=k>=all;
+  const last=G.round>=oc.rounds;
+  const go=main(done?(last?'Ergebnis':'Nächste Runde'):'Nächste Zahl aufdecken',
+    done?()=>{G.total+=n;G.max+=all;if(last)return orderEnd();G.round++;orderRound()}:()=>orderReveal(k+1),done);
+  const y=scrollY;
+  show(el('div',{class:'bar end'},quitBtn()),themeLab(),h1(!done?'Aufdecken':n===all?'Perfekt!':n+' von '+all+' richtig'),
+    lab(done?(n===1?'1 Punkt':n+' Punkte')+' für alle':'Von klein nach groß.'),themeBox(),
+    G.row.map((q,i)=>orderRow(q,done?(good.has(i)?'good':'bad'):'',i<k?G.num[q]:'?')),go);
+  scrollTo(0,y);
+  if(done)setTimeout(()=>go.disabled=false,800);
+}
+function orderEnd(){
+  const q=G.total/G.max;
+  show(el('div',{class:'mid'},h1(q===1?'Unschlagbar!':q>=.8?'Stark!':q>=.6?'Gut gemacht!':'Da geht noch was!'),el('div',{class:'secret'},G.total+'/'+G.max),lab('richtig eingeordnet')),
+    main('Nochmal spielen',orderStart),el('button',{onclick:()=>{G=null;home()}},'Zur Startseite'));
+}
+
+/* ---------- Stirnraten ---------- */
+const hc=Object.assign({off:[],time:60,end:'rounds',rounds:2,goal:20},load('arena.head',{}));
+const activeWords=()=>Object.keys(WORDS).filter(c=>!hc.off.includes(c)).flatMap(c=>WORDS[c].split(','));
+const headLab=()=>lab('Runde '+G.round+(hc.end==='rounds'?' von '+hc.rounds:''));
+function headSettings(){
+  const set=k=>v=>{hc[k]=v;save('arena.head',hc);const y=scrollY;headSettings();scrollTo(0,y)};
+  const toggle=c=>set('off')(hc.off.includes(c)?hc.off.filter(x=>x!==c):[...hc.off,c]);
+  const n=activeWords().length;
+  show(el('button',{class:'quit',onclick:home},'‹ Zurück'),h1('Stirnraten'),
+    lab('Halte das Handy quer an die Stirn. Die anderen erklären oder spielen vor. Nach unten kippen: erraten. Nach oben: weiter.'),
+    lab('Zeit pro Person'),stepper(hc.time,30,120,v=>v+' s',set('time'),10),
+    lab('Spielende nach'),seg([['rounds','Runden'],['goal','Punkten']],hc.end,set('end')),
+    hc.end==='rounds'?stepper(hc.rounds,1,10,v=>v+(v===1?' Runde':' Runden'),set('rounds')):stepper(hc.goal,5,100,v=>v+' Punkte',set('goal'),5),
+    lab('Kategorien ('+n+' Begriffe)'),
+    el('div',{class:'cats'},Object.keys(WORDS).map(c=>el('button',{class:hc.off.includes(c)?'':'on','aria-pressed':String(!hc.off.includes(c)),onclick:()=>toggle(c)},c))),
+    main(n?'Los geht’s':'Wählt eine Kategorie',headStart,!n));
+}
+function headStart(){G={elim:false,restart:headStart,round:1,turn:0,names:[...players],scores:Object.fromEntries(players.map(p=>[p,0]))};headTurn()}
+let sensorOk=false;
+function headTurn(){
+  const p=G.names[G.turn];
+  handover(p,'Quer an die Stirn halten, Bildschirm zu den anderen.','Bereit',async()=>{
+    /* iPhone fragt hier nach dem Bewegungssensor */
+    try{if(window.DeviceOrientationEvent&&DeviceOrientationEvent.requestPermission)await DeviceOrientationEvent.requestPermission()}catch(e){}
+    try{audio=audio||new AudioContext();audio.resume()}catch(e){}
+    if(G)headPlay(p);
+  },headLab());
+}
+function headPlay(p){
+  const words=[];let word='',armed=false,running=false,pause=0;
+  const big=el('div',{class:'word'},'3'),clock=el('b',{class:'left'},String(hc.time)),info=el('div',{class:'hint'},'Handy an die Stirn …');
+  const taps=el('div',{class:'taps'},el('button',{onclick:()=>judge(false)},'Weiter'),el('button',{onclick:()=>judge(true)},'Erraten'));
+  const box=el('div',{class:'brow'},el('div',{class:'bar'},clock,info,quitBtn()),big,taps);
+  taps.hidden=true;
+  const fit=()=>{let s=Math.min(innerWidth,innerHeight)*.24;big.style.fontSize=s+'px';while(s>18&&big.scrollWidth>big.clientWidth){s-=4;big.style.fontSize=s+'px'}};
+  const next=()=>{word=drawFresh(activeWords(),'arena.wordsUsed');box.className='brow';big.textContent=word;fit()};
+  function judge(ok){
+    if(!running||Date.now()<pause)return;
+    pause=Date.now()+700;words.push({w:word,ok});box.className='brow '+(ok?'yes':'no');big.textContent=ok?'✓':'✗';
+    if(navigator.vibrate)navigator.vibrate(ok?100:[60,60,60]);
+    const s=screenNo;setTimeout(()=>{if(s===screenNo)next()},600);
+  }
+  /* z: wohin der Bildschirm zeigt, 0 = zur Seite, -1 = zum Boden, 1 = zur Decke */
+  const tilt=e=>{
+    if(e.beta==null||e.gamma==null)return;
+    if(!sensorOk){sensorOk=true;taps.hidden=true;if(running){info.textContent='Unten = erraten · oben = weiter';fit()}}
+    const z=Math.cos(e.beta*Math.PI/180)*Math.cos(e.gamma*Math.PI/180);
+    if(Math.abs(z)<.35)armed=true;
+    else if(armed&&running&&Math.abs(z)>.6&&Date.now()>=pause){armed=false;judge(z<0)}
+  };
+  show(box);app.classList.add('fixed');
+  sensorOk=false;addEventListener('deviceorientation',tilt);
+  cleanup=()=>removeEventListener('deviceorientation',tilt);
+  let count=3,end=0;
+  timer=setInterval(()=>{
+    if(!running){
+      if(!end)end=Date.now()+3000;
+      const c=Math.ceil((end-Date.now())/1000);
+      if(c>0){if(c!==count){count=c;big.textContent=c}return}
+      running=true;end=Date.now()+hc.time*1000;next();
+      info.textContent=sensorOk?'Unten = erraten · oben = weiter':'Ohne Sensor: unten tippen';taps.hidden=sensorOk;fit();
+    }
+    const left=Math.max(0,Math.ceil((end-Date.now())/1000));clock.textContent=left;
+    if(!left){if(word&&!words.some(x=>x.w===word))words.push({w:word,ok:false,open:true});beep(3);headOver(p,words)}
+  },200);
+  fit();
+  try{navigator.wakeLock.request('screen').then(l=>{if(timer)wake=l;else l.release()}).catch(()=>{})}catch(e){}
+}
+function headOver(p,words){
+  const got=words.filter(x=>x.ok).length;
+  const lastTurn=G.turn===G.names.length-1;
+  const over=lastTurn&&(hc.end==='rounds'?G.round>=hc.rounds:G.names.some(q=>G.scores[q]+(q===p?got:0)>=hc.goal));
+  const go=main(over?'Siegerehrung':'Weiter',()=>{G.scores[p]+=got;if(over)return podium();if(lastTurn){G.turn=0;G.round++}else G.turn++;headTurn()},true);
+  const y=scrollY;
+  show(el('div',{class:'bar end'},quitBtn()),headLab(),el('h1',{},dot(p),p+': '+got),lab('Gesamt '+(G.scores[p]+got)+'. Antippen, falls etwas falsch gewertet wurde.'),
+    words.map(x=>el('button',{class:'row word-row '+(x.ok?'good':'bad'),'aria-pressed':String(x.ok),onclick:()=>{x.ok=!x.ok;headOver(p,words)}},el('div',{},x.w),el('span',{},x.ok?'✓':'✗'))),
+    go);
+  scrollTo(0,y);
+  setTimeout(()=>go.disabled=false,800);
+}
+
 /* ---------- Siegertreppchen ---------- */
 function podium(){
   let list;
@@ -1418,6 +1724,7 @@ augeSettings=tint(augeSettings,'#e8634a');
 pathSettings=tint(pathSettings,'#8b6fd8');
 lettersSettings=tint(lettersSettings,'#4a90e2');
 waveSettings=tint(waveSettings,'#d6589f');ownScreen=tint(ownScreen,'#d6589f');teamScreen=tint(teamScreen,'#d6589f');
+orderSettings=tint(orderSettings,'#4caf6d');themeScreen=tint(themeScreen,'#4caf6d');headSettings=tint(headSettings,'#d9c08c');
 home();
 </script>
 </body>
