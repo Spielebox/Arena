@@ -858,7 +858,11 @@ function augeResults(){
     if(ac.chooser==='out'){if(!G.tie)G.chooser=losers[0]}
     else G.chooser=ac.chooser==='best'?ranked.find(p=>G.alive.includes(p)):[...ranked].reverse().find(p=>G.alive.includes(p));
   }else{
-    ranked.forEach(p=>{const n=augePoints(G.ans[p].err);G.scores[p]+=n;tag[p]=n?'+'+n:'0'});
+    /* Trostpunkt: punktet niemand, bekommen die Besten 1 Punkt; ein ungültiger Kreis zählt nicht */
+    const none=ranked.every(p=>!augePoints(G.ans[p].err)),best=G.ans[ranked[0]].err;
+    const comfort=p=>none&&G.ans[p].err===best&&!(G.task==='circle'&&best>=100);
+    ranked.forEach(p=>{const n=comfort(p)?1:augePoints(G.ans[p].err);G.scores[p]+=n;tag[p]=n?'+'+n:'0'});
+    if(ranked.some(comfort))note='Niemand in den Bereichen: 1 Trostpunkt für den besten Versuch.';
     G.chooser=ac.chooser==='best'?ranked[0]:ranked[ranked.length-1];
     if(ac.end==='rounds'?G.round>=ac.rounds:G.names.some(p=>G.scores[p]>=ac.goal)){next=podium;label='Siegerehrung'}
   }
