@@ -640,11 +640,12 @@ function field(task,content,hint,...buttons){
   show(topBar([dot(p),p]),el('div',{class:'task'},task),augeLab(),el('div',{class:'mid'},content),el('div',{class:'lab hint'},hint),...buttons);
   app.classList.add('fixed');
 }
-function answer(err,text,draw,own){
+/* Zwischendurch wird nichts verraten: weder Wert noch eigene Zeichnung */
+function answer(err,text,draw){
   const p=G.order[G.idx];G.ans[p]={err:Math.round(err*10)/10,text,draw};G.idx++;
   const last=G.idx>=G.order.length;
   const btn=main(last?'Auflösen':'Weiter zu '+G.order[G.idx],last?augeResults:augeTurn,true);
-  show(el('div',{class:'bar end'},quitBtn()),augeLab(),el('div',{class:'mid'},own?[h1(text),own]:[h1('Gespeichert'),lab(last?'Alle waren dran.':'Gib das Handy an '+G.order[G.idx]+'.')]),btn);
+  show(el('div',{class:'bar end'},quitBtn()),augeLab(),el('div',{class:'mid'},h1('Gespeichert'),lab(last?'Alle waren dran.':'Gib das Handy an '+G.order[G.idx]+'.')),btn);
   setTimeout(()=>btn.disabled=false,600);
 }
 function augeTurn(){({split:splitTurn,circle:circleTurn,angle:angleTurn,dot:dotTurn,count:countTurn})[G.task]()}
@@ -683,8 +684,7 @@ function splitTurn(){
     const err=Math.max(...seg_.map((s,i)=>Math.abs(s-G.want[i])));
     const text=seg_.map(s=>de(s)).join(' | ')+' %';
     const draw=(s,col)=>cuts.forEach(c=>s.append(line(c.x,b.y-7,c.x,b.y+7,col,.9)));
-    const own=board();baseLine(own);draw(own,'#e8634a');
-    answer(err,text,draw,own);
+    answer(err,text,draw);
   }
 }
 
@@ -732,9 +732,7 @@ function circleTurn(){
       if(length<30){pts=null;svg.replaceChildren();app.querySelector('.hint').textContent='Abgerutscht? Fang nochmal an.';return}
       used=true;const drawn=pts,res=judgeCircle(drawn);pts=null;
       const draw=(s,col)=>s.append(poly(drawn,col,.8));
-      const own=board();draw(own,'#e8634a');
-      if(res.ok)own.append(sv('circle',{cx:res.f.x,cy:res.f.y,r:res.f.r,fill:'none',stroke:'#f5f5f2','stroke-width':.4,'stroke-dasharray':'2 2'}));
-      answer(res.ok?100-res.round:100,res.ok?de(100-res.round)+' % daneben':res.why,draw,own);
+      answer(res.ok?100-res.round:100,res.ok?de(100-res.round)+' % daneben':res.why,draw);
     });
   field('Zeichne einen runden Kreis',svg,'Ein Strich, ein Versuch. Nicht zu klein.');
 }
